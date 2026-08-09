@@ -6,15 +6,15 @@ const LOCALE_LABELS = { vi: "Tiếng Việt", en: "English" };
 const LAUNCHER_OPTION = {
   noneOption: {
     option: "noneOption",
-    label: t("settings.launcher.noneOption"),
+    label: "settings.launcher.noneOption",
   },
   minimizeOption: {
     option: "minimizeOption",
-    label: t("settings.launcher.minimizeOption"),
+    label: "settings.launcher.minimizeOption",
   },
   closeOption: {
     option: "closeOption",
-    label: t("settings.launcher.closeOption"),
+    label: "settings.launcher.closeOption",
   },
 };
 
@@ -38,7 +38,7 @@ export function renderSettings(config, lastProfile = null) {
   const launchOption = Object.values(LAUNCHER_OPTION)
     .map(
       (item) =>
-        `<option value="${item.option}" ${item.option === launch ? "selected" : ""}>${item.label}</option>`,
+        `<option value="${item.option}" ${item.option === launch ? "selected" : ""}>${t(item.label)}</option>`,
     )
     .join("");
 
