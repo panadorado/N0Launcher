@@ -16,8 +16,8 @@
   "login.subtitle": "Choose how you want to log in to start playing",
   "login.msa.title": "Microsoft Account",
   "login.msa.desc": "Log in with your official Mojang/Microsoft account.",
-  "login.msa.buttonPopup":"Login Account",
-  "login.msa.buttonBrowser":"Authentication",
+  "login.msa.buttonPopup": "Login Account",
+  "login.msa.buttonBrowser": "Authentication",
   "login.offline.title": "Play Offline",
   "login.offline.desc": "Enter any name, no account needed.",
   "login.offline.placeholder": "Enter a character name...",
@@ -109,6 +109,20 @@
   "settings.update.autoCheck": "Automatically check for updates on startup",
   "settings.update.notChecked": "Not checked yet this session.",
   "settings.language.label": "Language",
+  "settings.launcher.label": "Launcher Option",
+  "settings.launcher.noneOption": "Do nothing after game launch",
+  "settings.launcher.minimizeOption": "Minimize to taskbar after game launch",
+  "settings.launcher.closeOption": "Close after game launch",
   "settings.save": "Save settings",
-  "settings.saved": "Settings saved!"
+  "settings.saved": "Settings saved!",
+
+  "account.menu.title": "Saved accounts",
+  "account.menu.empty": "No saved accounts yet.",
+  "account.menu.active": "Active",
+  "account.menu.remove": "Remove from list",
+  "account.menu.add": "Add another account",
+  "account.menu.confirmRemove": "Remove account \"{name}\" from the quick-switch list? You'll need to sign in again to use it later.",
+  "account.type.msa": "Microsoft",
+  "account.type.mojang": "Offline",
+  "account.type.elyby": "Ely.by"
 }

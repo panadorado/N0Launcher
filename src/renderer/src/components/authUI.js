@@ -1,4 +1,4 @@
-import { t } from '../i18n/index.js';
+import { t } from "../i18n/index.js";
 
 export function loginWithMicrosoft() {
   return `
@@ -9,13 +9,13 @@ export function loginWithMicrosoft() {
         <i class="fab fa-microsoft"></i>
       </div>
 
-      <h3 class="login-card-title">${t('login.msa.title')}</h3>
-      <p class="login-card-desc">${t('login.msa.desc')}</p>
+      <h3 class="login-card-title">${t("login.msa.title")}</h3>
+      <p class="login-card-desc">${t("login.msa.desc")}</p>
       <button onclick="doMicrosoftLoginAccount()" class="login-btn">
-        <i class="fas fa-user"></i> ${t('login.msa.buttonPopup')}
+        <i class="fas fa-user"></i> ${t("login.msa.buttonPopup")}
       </button>
       <button onclick="doMicrosoftLoginAuthentication()" class="login-btn">
-        <i class="fa-solid fa-earth-africa"></i> ${t('login.msa.buttonBrowser')}
+        <i class="fa-solid fa-earth-africa"></i> ${t("login.msa.buttonBrowser")}
       </button>
     </div>
   `;
@@ -30,13 +30,13 @@ export function loginWithOffline() {
         <i class="fas fa-user"></i>
       </div>
 
-      <h3 class="login-card-title">${t('login.offline.title')}</h3>
-      <p class="login-card-desc">${t('login.offline.desc')}</p>
+      <h3 class="login-card-title">${t("login.offline.title")}</h3>
+      <p class="login-card-desc">${t("login.offline.desc")}</p>
 
-      <input id="offline-username" maxlength="16" placeholder="${t('login.offline.placeholder')}" class="login-input" />
+      <input id="offline-username" maxlength="16" placeholder="${t("login.offline.placeholder")}" class="login-input" />
 
       <button onclick="doOfflineLogin()" class="login-btn">
-        <i class="fas fa-play"></i> ${t('login.offline.button')}
+        <i class="fas fa-play"></i> ${t("login.offline.button")}
       </button>
     </div>
   `;
@@ -51,15 +51,15 @@ export function loginWithElyBy() {
         <i class="fa-solid fa-e"></i>
       </div>
 
-      <h3 class="login-card-title">${t('login.elyby.title')}</h3>
-      <p class="login-card-desc">${t('login.elyby.desc')}</p>
+      <h3 class="login-card-title">${t("login.elyby.title")}</h3>
+      <p class="login-card-desc">${t("login.elyby.desc")}</p>
 
-      <input id="elyby-username" placeholder="${t('login.elyby.usernamePlaceholder')}" class="login-input" />
-      <input id="elyby-password" type="password" placeholder="${t('login.elyby.passwordPlaceholder')}" class="login-input"
+      <input id="elyby-username" placeholder="${t("login.elyby.usernamePlaceholder")}" class="login-input" />
+      <input id="elyby-password" type="password" placeholder="${t("login.elyby.passwordPlaceholder")}" class="login-input"
         onkeydown="if(event.key==='Enter') doElyByLogin();" />
 
       <button onclick="doElyByLogin()" class="login-btn">
-        <i class="fas fa-e"></i> ${t('common.login')}
+        <i class="fas fa-e"></i> ${t("common.login")}
       </button>
     </div>
   `;

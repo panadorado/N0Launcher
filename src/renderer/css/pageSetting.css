@@ -75,10 +75,18 @@
   color: white;
 }
 
-.settings-card-icon-blue { color: #60a5fa; }
-.settings-card-icon-green { color: #4ade80; }
-.settings-card-icon-amber { color: #fbbf24; }
-.settings-card-icon-cyan { color: #22d3ee; }
+.settings-card-icon-blue {
+  color: #60a5fa;
+}
+.settings-card-icon-green {
+  color: #4ade80;
+}
+.settings-card-icon-amber {
+  color: #fbbf24;
+}
+.settings-card-icon-cyan {
+  color: #22d3ee;
+}
 
 .settings-hint {
   font-size: 0.75rem;
@@ -189,7 +197,9 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition: border-color 0.2s, color 0.2s;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
 }
 
 .btn-check:hover {
@@ -264,7 +274,10 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition: border-color 0.2s, color 0.2s;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+  background-color: rgba(39, 39, 42, 0.4);
 }
 
 .btn-save-settings:hover {
@@ -292,16 +305,30 @@
 }
 
 /* ===== Status text colors ===== */
-.status-info { color: #fbbf24; }
+.status-info {
+  color: #fbbf24;
+}
 
-.status-success { color: #4ade80; }
+.status-success {
+  color: #4ade80;
+}
 
-.status-error { color: #f87171; }
+.status-error {
+  color: #f87171;
+}
 
 /* Status colors (đã có từ phần Java) */
-.status-success { color: #4ade80; }
-.status-error   { color: #f87171; }
-.status-muted   { color: #71717a; font-size: 0.75rem; font-family: ui-monospace, monospace; }
+.status-success {
+  color: #4ade80;
+}
+.status-error {
+  color: #f87171;
+}
+.status-muted {
+  color: #71717a;
+  font-size: 0.75rem;
+  font-family: ui-monospace, monospace;
+}
 
 /* Hàng kết quả mirror */
 .mirror-row {

@@ -1,4 +1,4 @@
-@import 'popupCreateMod.css';
+@import "popupCreateMod.css";
 
 /* ===== Trang Phiên bản (Profiles) ===== */
 
@@ -55,6 +55,11 @@
   align-items: flex-end;
   gap: 1rem;
   margin-bottom: 1.5rem;
+  /* -----------*/
+  padding: 1.25rem;
+  border-radius: 0.4rem;
+  border: 1px solid rgba(63, 63, 70, 0.5);
+  background-color: rgba(39, 39, 42, 0.4);
 }
 
 .versions-field {
@@ -163,7 +168,10 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition: border-color 0.2s, color 0.2s;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+  background-color: rgba(39, 39, 42, 0.4);
 }
 
 .btn-new-profile:hover {
@@ -175,7 +183,7 @@
 #profiles-list {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid #27272a;
+  /* border-top: 1px solid #27272a; */
 }
 
 #profiles-list > * + * {
@@ -193,7 +201,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 0.25rem;
+  padding: 1rem 1.5rem;
+  margin: 0.2rem 0;
+  border: 1px solid rgba(63, 63, 70, 0.5);
+  border-radius: 0.4rem;
+  background-color: rgba(39, 39, 42, 0.4);
 }
 
 .profile-row-left {
@@ -386,13 +398,15 @@
 
 /* Tab buttons */
 .profile-tab-btn {
-  color: #a1a1aa;          /* text-zinc-400 */
+  color: #a1a1aa; /* text-zinc-400 */
   border-bottom: 2px solid transparent;
-  transition: color 0.2s, border-color 0.2s;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
 }
 
 .profile-tab-btn.active {
-  color: #ffffff;          /* text-white */
+  color: #ffffff; /* text-white */
   border-bottom-color: #22c55e; /* border-green-500 */
 }
 

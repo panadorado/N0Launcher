@@ -4,6 +4,7 @@
   "auth.offlineInvalidUsername": "Name may only contain letters, digits and underscores (3-16 characters).",
   "auth.elybyMissingCredentials": "Please enter both your ely.by username and password.",
   "auth.elybyNetworkError": "Could not connect to ely.by. Please check your network and try again.",
+  "auth.elybyInvalidCredentials": "Your ely.by username or password is incorrect.",
   "auth.elybyLoginFailed": "ely.by sign-in failed. Please check your account/password.",
   "auth.elybyNoProfile": "This ely.by account has no Minecraft character linked yet."
 }

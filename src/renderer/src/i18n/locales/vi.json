@@ -16,8 +16,8 @@
   "login.subtitle": "Chọn cách đăng nhập để bắt đầu chơi",
   "login.msa.title": "Tài khoản Microsoft",
   "login.msa.desc": "Đăng nhập bằng tài khoản Mojang/Microsoft chính chủ.",
-  "login.msa.buttonPopup":"Đăng nhập tài khoản",
-  "login.msa.buttonBrowser":"Xác thực ủy quyền",
+  "login.msa.buttonPopup": "Đăng nhập tài khoản",
+  "login.msa.buttonBrowser": "Xác thực ủy quyền",
   "login.offline.title": "Chơi Offline",
   "login.offline.desc": "Nhập tên bất kỳ, không cần tài khoản.",
   "login.offline.placeholder": "Nhập tên nhân vật...",
@@ -109,6 +109,20 @@
   "settings.update.autoCheck": "Tự động kiểm tra cập nhật mỗi khi mở launcher",
   "settings.update.notChecked": "Chưa kiểm tra lần nào trong phiên này.",
   "settings.language.label": "Ngôn ngữ",
+  "settings.launcher.label": "Tùy chọn cho trình khởi chạy",
+  "settings.launcher.noneOption": "Không làm gì cả khi khởi chạy game hoàn tất",
+  "settings.launcher.minimizeOption": "Thu nhỏ dưới thanh tác vụ khi khởi chạy game hoàn tất",
+  "settings.launcher.closeOption": "Đóng khi khởi chạy game hoàn tất",
   "settings.save": "Lưu cài đặt",
-  "settings.saved": "Đã lưu cài đặt!"
+  "settings.saved": "Đã lưu cài đặt!",
+
+  "account.menu.title": "Tài khoản đã lưu",
+  "account.menu.empty": "Chưa có tài khoản nào được lưu.",
+  "account.menu.active": "Đang dùng",
+  "account.menu.remove": "Xoá khỏi danh sách",
+  "account.menu.add": "Thêm tài khoản khác",
+  "account.menu.confirmRemove": "Xoá tài khoản \"{name}\" khỏi danh sách chuyển nhanh? Bạn sẽ cần đăng nhập lại nếu muốn dùng lại tài khoản này.",
+  "account.type.msa": "Microsoft",
+  "account.type.mojang": "Offline",
+  "account.type.elyby": "Ely.by"
 }

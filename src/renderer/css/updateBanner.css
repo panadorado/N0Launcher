@@ -1,28 +1,34 @@
 /* ===== Thông báo cập nhật ===== */
 
+/* Trước đây icon + tiêu đề + mô tả + nút hành động + nút đóng đều nằm chung
+   1 hàng ngang (flex row, justify-content: space-around) trong 1 banner
+   rộng cố định 22rem. Với nội dung dài (vd "Đang tải bản cập nhật vX.X.X...")
+   cộng thêm 2 nút hành động, hàng ngang đó bị bóp méo: tiêu đề xuống dòng
+   lởm chởm, nút bị đẩy sát mép hoặc tràn ra ngoài banner. Giờ đổi sang bố
+   cục: [icon] + [cột nội dung], trong đó cột nội dung tự chia hàng
+   header (tiêu đề + nút đóng) / mô tả / progress bar / nút hành động —
+   giống pattern toast thông thường, không vỡ layout dù text dài hay ngắn. */
+
 #update-banner {
   display: none;
   position: fixed;
   right: 1.5rem;
   bottom: 1.5rem;
   z-index: 70;
-  width: 22rem;
+  width: 24rem;
   max-width: calc(100vw - 3rem);
-  background-color: rgba(24, 24, 27, 0.95);
+  background-color: rgba(24, 24, 27, 0.97);
   border: 1px solid #3f3f46;
   border-radius: 0.75rem;
   padding: 1rem;
-  gap: 0.75rem;
-  align-items: flex-start;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(8px);
 }
 
 #update-banner.show {
   display: flex;
-  width: 100%;
-  justify-content: space-around;
-  align-items: center;
+  align-items: flex-start;
+  gap: 0.75rem;
 }
 
 .update-banner-icon {
@@ -35,24 +41,41 @@
   align-items: center;
   justify-content: center;
   color: white;
+  font-size: 0.9rem;
 }
 
 .update-banner-body {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.update-banner-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .update-banner-title {
   font-weight: 700;
   font-size: 0.9rem;
+  line-height: 1.35;
   color: #ffffff;
-  margin-bottom: 0.25rem;
+  word-break: break-word;
 }
 
 .update-banner-desc {
   font-size: 0.8rem;
+  line-height: 1.4;
   color: #a1a1aa;
-  margin-bottom: 0.5rem;
+  word-break: break-word;
+}
+
+.update-banner-desc:empty {
+  display: none;
 }
 
 .update-banner-progress {
@@ -61,7 +84,7 @@
   background-color: rgba(63, 63, 70, 0.6);
   border-radius: 9999px;
   overflow: hidden;
-  margin-bottom: 0.5rem;
+  margin-top: 0.15rem;
 }
 
 .update-banner-progress.show {
@@ -76,8 +99,15 @@
 
 .update-banner-actions {
   display: flex;
+  justify-content: flex-end;
   gap: 0.5rem;
   flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+
+.update-banner-actions:empty {
+  display: none;
+  margin-top: 0;
 }
 
 .btn-update-primary, .btn-update-secondary {
@@ -87,6 +117,7 @@
   font-weight: 600;
   border: none;
   cursor: pointer;
+  transition: background-color 0.2s ease;
 }
 
 .btn-update-primary {
@@ -108,17 +139,31 @@
 }
 
 .update-banner-close {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.5rem;
+  height: 1.5rem;
   flex-shrink: 0;
   border-radius: 0.4rem;
   border: none;
   background: transparent;
   color: #71717a;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .update-banner-close:hover {
   background-color: #27272a;
   color: #e4e4e7;
+}
+
+/* Màn hình hẹp: banner chiếm gần hết bề rộng, sát 2 mép dưới thay vì neo
+   góc phải cố định 24rem — tránh tràn ra ngoài viewport trên máy nhỏ. */
+@media (max-width: 480px) {
+  #update-banner {
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    width: auto;
+  }
 }

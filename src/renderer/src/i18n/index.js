@@ -1,20 +1,32 @@
-import vi from './locales/vi.json';
-import en from './locales/en.json';
+import vi from "./locales/vi.json";
+import en from "./locales/en.json";
 
 // Kiến trúc i18n tối giản: mỗi ngôn ngữ là 1 file JSON phẳng (key -> chuỗi).
 // Thêm ngôn ngữ mới sau này chỉ cần thêm 1 file JSON + đăng ký vào LOCALES,
 // không cần đổi code ở nơi khác.
 const LOCALES = { vi, en };
-const FALLBACK = 'vi';
+const FALLBACK = "vi";
 
-let currentLocale = 'vi';
+const LAUNCH = { noneOption: true, minimizeOption: true, closeOption: true };
+const FALLBACKOPTION = "noneOption";
+
+let currentLocale = "vi";
+let currentLaunch = "noneOption";
 
 export function setLocale(locale) {
   currentLocale = LOCALES[locale] ? locale : FALLBACK;
 }
 
+export function setLauncher(launch) {
+  currentLaunch = LAUNCH[launch] ? launch : FALLBACKOPTION;
+}
+
 export function getLocale() {
   return currentLocale;
+}
+
+export function getLaunch() {
+  return currentLaunch;
 }
 
 export function availableLocales() {
@@ -35,4 +47,11 @@ export function t(key, vars) {
   return str;
 }
 
-export default { t, setLocale, getLocale, availableLocales };
+export default {
+  t,
+  setLocale,
+  setLauncher,
+  getLocale,
+  getLaunch,
+  availableLocales,
+};
