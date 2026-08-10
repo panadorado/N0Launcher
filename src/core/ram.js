@@ -22,9 +22,9 @@ function recommendRamMB(profile) {
   if (profile.loader && profile.loader !== "vanilla") base += 2048;
 
   // tính toán ram đang có
-  const maxRam = Math.floor(os.totalmem / (1024 * 1024));
+  const maxRam = Math.floor(os.totalmem() / (1024 * 1024));
 
-  return Math.min(base, maxRam);
+  return Math.min(base, maxRam, 16384);
 }
 
 module.exports = { recommendRamMB };

@@ -170,7 +170,7 @@ export function renderSettings(config, lastProfile = null) {
 
           <div class="settings-card">
             <div class="settings-card-header">
-              <i class="fas fa-language settings-card-icon-green"></i>
+              <i class="fas fa-gear settings-card-icon-green"></i>
               <label for="launcherOption-select" class="settings-card-title">${t("settings.launcher.label")}</label>
             </div>
             <select id="launcherOption-select" class="panel-select" onchange="window.changeLauncherOption(this.value)">

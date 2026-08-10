@@ -1,4 +1,4 @@
-import os from "os";
+// import os from "os";
 
 // Đề xuất RAM tối đa (MB) dựa theo phiên bản Minecraft + loại loader của
 // cấu hình đang chọn. Đây là ước lượng hợp lý dựa theo độ nặng chung của
@@ -26,9 +26,9 @@ export function recommendRamMB(profile) {
   if (profile.loader && profile.loader !== "vanilla") base += 2048;
 
   // tính toán ram đang có
-  const maxRam = Math.floor(os.totalmem / (1024 * 1024));
+  // const maxRam = Math.floor(os.totalmem() / (1024 * 1024));
 
-  return Math.min(base, maxRam);
+  return Math.min(base, 16384);
 }
 
 export default recommendRamMB;
