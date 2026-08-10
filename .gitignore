@@ -5,6 +5,5 @@ yarn.lock
 .claude
 publish.bat
 GH_TOKEN.env
-
+build.bat
 scripts/obfuscate.js
-package.json
