@@ -7,9 +7,6 @@
 [![Downloads](https://img.shields.io/github/downloads/panadorado/N0Launcher/total?style=for-the-badge)](https://github.com/panadorado/N0Launcher/releases)
 [![License](https://img.shields.io/github/license/panadorado/N0Launcher?style=for-the-badge)](LICENSE)
 
-> **N0Launcher** – Minecraft Launcher cá nhân tối giản, hiện đại dành cho người chơi Việt Nam.  
-> Hỗ trợ đăng nhập **Microsoft · Ely.by · Offline**, quản lý mods & resource packs ngay trong app.
-
 ---
 
 ## ✨ Tính năng nổi bật của N0Launcher
