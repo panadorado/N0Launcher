@@ -1,4 +1,4 @@
-const { parse, stringify } = require("qs");
+const { stringify } = require("qs");
 
 function fetchService(baseURL) {
   // ===== Validate baseURL =====
@@ -14,8 +14,6 @@ function fetchService(baseURL) {
   const defaultHeaders = {
     Accept: "application/json",
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": true,
-    crossorigin: true,
   };
 
   /**
@@ -40,8 +38,15 @@ function fetchService(baseURL) {
       },
     };
 
-    // Tự động stringify body nếu là object
-    if (body && typeof body === "object" && !(body instanceof FormData)) {
+    // Tự động stringify body nếu là object — RIÊNG FormData (multipart, dùng
+    // khi upload file như skin) thì KHÔNG stringify và PHẢI xoá header
+    // "Content-Type" mặc định (application/json) để fetch tự sinh đúng
+    // "multipart/form-data; boundary=..."; nếu giữ nguyên Content-Type cũ,
+    // server nhận (Mojang) sẽ không đọc được phần file đính kèm.
+    if (body instanceof FormData) {
+      delete config.headers["Content-Type"];
+      config.body = body;
+    } else if (body && typeof body === "object") {
       config.body = JSON.stringify(body);
     } else if (body) {
       config.body = body;
@@ -82,24 +87,4 @@ function fetchService(baseURL) {
   };
 }
 
-const getApiElyBy = function () {
-  const api = fetchService("https://authserver.ely.by");
-  const apiSkin = fetchService("http://skinsystem.ely.by");
-  return {
-    authenticate: async function (login, password) {
-      const res = await api.post("/auth/authenticate", {
-        agent: { name: "Minecraft", version: 1 },
-        username: login,
-        password: password,
-        requestUser: true,
-      });
-      return res;
-    },
-    skincape: async function (nickname) {
-      const res = await apiSkin.get(`/profile/${nickname}`);
-      return res;
-    },
-  };
-};
-
-module.exports = { getApiElyBy };
+module.exports = fetchService;

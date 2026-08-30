@@ -14,6 +14,11 @@ const {
 } = require("./installer");
 const { getNetworkOptions } = require("./network");
 
+const { t, currentLocale } = require("../i18n");
+const JAVA_LABEL = [
+  t("java.labelDownloading", currentLocale()),
+  t("java.labelFinish", currentLocale()),
+];
 // Chuyển sang đây từ launcher.js (thay vì launcher.js require ngược lại
 // javaManager.js) để tránh phụ thuộc vòng: ensureJavaRuntime bên dưới cần
 // hàm này để tự kiểm tra xem bản Java ĐÃ CÀI SẴN có thực sự đủ major version
@@ -39,13 +44,26 @@ function javaRuntimeDir(component) {
   return path.join(app.getPath("userData"), "java", component);
 }
 
-function javaExecutablePath(component) {
+function javaExecutablePath(component, { windowed = true } = {}) {
   const dir = javaRuntimeDir(component);
-  if (process.platform === "win32") return path.join(dir, "bin", "java.exe");
-  // Bản Java cho macOS được Mojang đóng gói dạng "bundle"
+  if (process.platform === "win32") {
+    return path.join(dir, "bin", windowed ? "javaw.exe" : "java.exe");
+  }
   if (process.platform === "darwin")
     return path.join(dir, "jre.bundle", "Contents", "Home", "bin", "java");
   return path.join(dir, "bin", "java");
+}
+
+function resolveAbsoluteJavaPath(javaCmd) {
+  return new Promise((resolve) => {
+    if (path.isAbsolute(javaCmd)) return resolve(javaCmd);
+    const finder = process.platform === "win32" ? "where" : "which";
+    execFile(finder, [javaCmd], (err, stdout) => {
+      if (err || !stdout?.trim()) return resolve(null);
+      // "where" trên Windows có thể trả nhiều dòng, lấy dòng đầu
+      resolve(stdout.trim().split(/\r?\n/)[0]);
+    });
+  });
 }
 
 function isJavaRuntimeInstalled(component) {
@@ -72,20 +90,21 @@ async function ensureJavaRuntime(
   requiredMajor = null,
 ) {
   if (isJavaRuntimeInstalled(component)) {
-    const exePath = javaExecutablePath(component);
-    if (!requiredMajor) return exePath;
+    const versionCheckPath = javaExecutablePath(component, { windowed: false });
+    if (!requiredMajor) return javaExecutablePath(component);
 
-    const installedMajor = await getInstalledJavaMajorVersion(exePath);
-    if (installedMajor && installedMajor >= requiredMajor) return exePath;
+    const installedMajor = await getInstalledJavaMajorVersion(versionCheckPath);
+    if (installedMajor && installedMajor >= requiredMajor)
+      return javaExecutablePath(component);
 
     console.warn(
-      `[javaManager] Java runtime '${component}' đã cài (Java ${installedMajor}) nhưng không đủ Java ${requiredMajor}+ yêu cầu — xoá và tải lại bản mới.`,
+      `[javaManager] Java runtime '${component}' is installed (Java ${installedMajor}) but does not meet the Java ${requiredMajor}+ requirement — removing and downloading a new version.`,
     );
     try {
       fs.rmSync(javaRuntimeDir(component), { recursive: true, force: true });
     } catch (e) {
       console.error(
-        `[javaManager] Không thể xoá bản Java cũ '${component}':`,
+        `[javaManager] Unable to remove the old Java version '${component}':`,
         e?.message,
       );
     }
@@ -96,7 +115,7 @@ async function ensureJavaRuntime(
   onProgress({
     phase: "downloading",
     percent: 0,
-    label: `Đang tải Java (${component})...`,
+    label: `${JAVA_LABEL[0]} (${component})...`,
   });
 
   const netOptions = getNetworkOptions();
@@ -127,14 +146,14 @@ async function ensureJavaRuntime(
           percent,
           label:
             total > 0
-              ? `Đang tải Java (${component})... (${task.progress}/${total})`
-              : `Đang tải Java (${component})...`,
+              ? `${JAVA_LABEL[0]} (${component})... (${task.progress}/${total})`
+              : `${JAVA_LABEL[0]} (${component})...`,
         });
       },
     });
   } catch (e) {
     if (e instanceof CancelledError) throw e;
-    throw new Error(`Không thể tải Java (${component}): ${e.message}`);
+    throw new Error(`Unable to download Java (${component}): ${e.message}`);
   } finally {
     unregisterActiveTask(rootTask);
   }
@@ -150,7 +169,7 @@ async function ensureJavaRuntime(
   onProgress({
     phase: "downloading",
     percent: 100,
-    label: `Đã tải xong Java (${component}).`,
+    label: `${JAVA_LABEL[1]} (${component}).`,
   });
 
   return javaExecutablePath(component);
@@ -164,4 +183,5 @@ module.exports = {
   guessJavaComponent,
   getInstalledJavaMajorVersion,
   parseJavaMajorVersion,
+  resolveAbsoluteJavaPath,
 };

@@ -1,0 +1,35 @@
+{
+  "auth.loginRequire": "ยังไม่ได้เข้าสู่ระบบ",
+  "auth.msaLoginFailed": "เข้าสู่ระบบ Microsoft ล้มเหลว กรุณาลองอีกครั้ง",
+  "auth.msaLoginCancel": "ยกเลิกการเข้าสู่ระบบบัญชี Microsoft แล้ว",
+  "auth.masLoginSessionExpired": "เซสชันการเข้าสู่ระบบ Microsoft หมดอายุแล้ว กรุณาเข้าสู่ระบบอีกครั้ง",
+  "auth.msaNoProfile": "ไม่สามารถดึงโปรไฟล์ Minecraft ของบัญชีนี้ได้ อาจยังไม่ได้เป็นเจ้าของ Minecraft Java Edition หรือบัญชียังต้องย้าย/สร้างตัวละคร",
+  "auth.offlineInvalidUsername": "ชื่อใช้ได้เฉพาะตัวอักษร ตัวเลข และขีดล่างเท่านั้น (3-16 ตัวอักษร)",
+  "auth.elybyMissingCredentials": "กรุณาใส่ทั้งชื่อผู้ใช้และรหัสผ่าน ely.by",
+  "auth.elybyNetworkError": "ไม่สามารถเชื่อมต่อกับ ely.by ได้ กรุณาตรวจสอบเครือข่ายแล้วลองอีกครั้ง",
+  "auth.elybyInvalidCredentials": "ชื่อผู้ใช้หรือรหัสผ่าน ely.by ไม่ถูกต้อง",
+  "auth.elybyLoginFailed": "เข้าสู่ระบบ ely.by ล้มเหลว กรุณาตรวจสอบบัญชี/รหัสผ่าน",
+  "auth.elybyNoProfile": "บัญชี ely.by นี้ยังไม่ได้เชื่อมโยงตัวละคร Minecraft",
+  "auth.errorGetSkin": "ไม่สามารถดึงข้อมูลสกินได้",
+
+  "process.labelAlready": "ติดตั้งแล้ว ข้ามขั้นตอนติดตั้งซ้ำ",
+  "process.labelPreparing": "กำลังเตรียมติดตั้ง...",
+  "process.labelOriginalMinecraft": "กำลังโหลด Minecraft ต้นฉบับ",
+  "process.labelLoadingForge": "กำลังโหลด Forge",
+  "process.labelConfigFabric": "กำลังตั้งค่า Fabric...",
+  "process.labelFinshConfigFabric": "ตั้งค่า Fabric เสร็จแล้ว",
+  "process.labelDependencyLibraries": "กำลังโหลดไลบรารีที่จำเป็น",
+  "process.labelDownloadCanceled": "หยุดการดาวน์โหลดตามที่ร้องขอ",
+  "process.labelInstallationComplete": "ติดตั้งเสร็จสิ้น!",
+
+  "java.labelDownloading": "กำลังดาวน์โหลด Java",
+  "java.labelFinish": "ดาวน์โหลด Java เสร็จสิ้น",
+
+  "launcher.labelDownloading": "กำลังดาวน์โหลด",
+  "launcher.labelExtracting": "กำลังแตกไฟล์",
+  "launcher.labelGameRunning": "เกมกำลังทำงาน...",
+  "launcher.labelGameStopped": "เกมปิดแล้ว",
+  "launcher.labelJavaIncompatible": "Java ของระบบไม่เข้ากัน กำลังดาวน์โหลด Java",
+  "launcher.labelLaunching": "กำลังเตรียมเปิดเกม...",
+  "launcher.labelLaunchGame": "เปิดเกม!"
+}

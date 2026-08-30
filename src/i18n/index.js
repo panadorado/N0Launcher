@@ -1,11 +1,19 @@
-// Bản dịch tối giản dùng ở main process — chỉ phủ các thông điệp lỗi hiển
-// thị trực tiếp cho người dùng (auth.js). Log nội bộ (console.log/debug) cố
-// tình giữ nguyên tiếng Việt vì là log cho dev, không phải UI.
-const locales = {
-  vi: require('./locales/vi.json'),
-  en: require('./locales/en.json'),
-};
-const FALLBACK = 'vi';
+const fs = require("fs");
+const path = require("path");
+const { loadConfig } = require("../core/config");
+
+// Tự động load tất cả file JSON trong thư mục locales
+// Tên file (không có .json) = mã ngôn ngữ (vi, en, zh, ...)
+const localesDir = path.join(__dirname, "locales");
+const locales = {};
+
+for (const file of fs.readdirSync(localesDir)) {
+  if (!file.endsWith(".json")) continue;
+  const code = file.slice(0, -5); // bỏ ".json"
+  locales[code] = require(path.join(localesDir, file));
+}
+
+const FALLBACK = "vi";
 
 function t(key, locale, vars) {
   const dict = locales[locale] || locales[FALLBACK];
@@ -18,4 +26,13 @@ function t(key, locale, vars) {
   return str;
 }
 
-module.exports = { t };
+function currentLocale() {
+  return loadConfig().locale || "vi";
+}
+
+/** Danh sách mã ngôn ngữ đang có (để UI dropdown dùng) */
+function availableLocales() {
+  return Object.keys(locales);
+}
+
+module.exports = { t, currentLocale, availableLocales, locales };

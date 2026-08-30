@@ -1,12 +1,24 @@
+// Import Font Awesome qua JS (thay vì <link> thô trong index.html) để Vite
+// nhận diện đây là 1 CSS asset cần bundle, tự copy các file webfont
+// (.woff2/.woff/.ttf) mà all.min.css tham chiếu tới, tránh mất icon sau khi
+// build/đóng gói bằng electron-builder.
+import "@fortawesome/fontawesome-free/css/all.min.css";
 import { getPages } from "./pages/index.js";
 import { renderProfileRow, renderEmptyState } from "./pages/version.js";
 import { renderModsBody } from "./pages/mods.js";
+import { renderAccount, renderSkinCardBody } from "./pages/account.js";
+import { renderNotfound } from "./pages/notfound.js";
 import { typeAccount } from "./pages/home.js";
 import auth from "./components/authUI.js";
 import { recommendRamMB } from "./utils/ram.js";
 import { escapeHtml } from "./utils/html.js";
+import {
+  getSkinAvatarDataUrl,
+  getAccountAvatarFallbackUrl,
+} from "./utils/avatar.js";
 import { t, setLocale, setLauncher } from "./i18n/index.js";
 import { version } from "../../../package.json";
+import { SkinViewer, WalkingAnimation } from "skinview3d";
 
 const {
   loginWithMicrosoftAccount,
@@ -37,17 +49,61 @@ const {
   deleteMod,
   listResourcePacks,
   openModsFolder,
+  openResourcePacksFolder,
   checkForUpdates,
   downloadUpdate,
   installUpdate,
   isPortableBuild,
   getAppVersion,
   onUpdateStatus,
+  getSkinInfo,
+  selectAndUploadSkin,
 } = window.api;
 
 let currentAccount = null;
 let config = null;
 let isLaunching = false;
+
+// Cache skin (từ IPC skin:get) của CHÍNH tài khoản đang active — chỉ dùng để
+// đồng bộ avatar ở nút Auth (sidebar) và item "active" trong dropdown chuyển
+// tài khoản với avatar thật đang hiển thị ở trang Account, không fetch hộ
+// cho các tài khoản khác trong danh sách (xem getAccountAvatarFallbackUrl).
+// Luôn đối chiếu `currentAccountSkinDataUuid` với currentAccount.uuid trước
+// khi dùng, để tránh dùng nhầm skin của tài khoản vừa chuyển đi.
+let currentAccountSkinData = null;
+let currentAccountSkinDataUuid = null;
+
+function cacheCurrentAccountSkinData(account, skinData) {
+  currentAccountSkinData = skinData || null;
+  currentAccountSkinDataUuid = account?.uuid || null;
+}
+
+function getCachedSkinDataFor(account) {
+  if (!account || account.uuid !== currentAccountSkinDataUuid) return null;
+  return currentAccountSkinData;
+}
+
+// Nâng cấp MỌI avatar <img data-skin-url="..."> hiện có trên trang (avatar
+// tóm tắt trang Account, avatar tài khoản active ở nút Auth/dropdown...) từ
+// ảnh mineskin.eu (đặt sẵn đồng bộ lúc render) sang avatar vẽ từ chính
+// texture skin thật, một khi ảnh skin tải xong — vì getSkinAvatarDataUrl() là
+// async nên không thể gán thẳng lúc render chuỗi HTML đồng bộ. Bỏ qua các
+// <img> không có/không rõ data-skin-url (Offline/Ely.by chưa có skin thật,
+// hoặc tài khoản khác trong danh sách chưa fetch skin) — giữ nguyên avatar
+// mineskin.eu đang hiển thị.
+function upgradeAvatarImages(root) {
+  const scope = root || document;
+  scope.querySelectorAll("img[data-skin-url]").forEach((img) => {
+    const skinUrl = img.dataset.skinUrl;
+    if (!skinUrl || img.dataset.skinUpgraded === skinUrl) return;
+    getSkinAvatarDataUrl(skinUrl, 96)
+      .then((dataUrl) => {
+        img.src = dataUrl;
+        img.dataset.skinUpgraded = skinUrl;
+      })
+      .catch((e) => console.error("[upgradeAvatarImages]", e));
+  });
+}
 
 // ---- Multi-account: danh sách tài khoản đã lưu + chuyển đổi nhanh ----
 // `accounts` luôn đồng bộ với config.accounts, giữ ở biến riêng để render
@@ -96,10 +152,6 @@ document.addEventListener("click", (event) => {
   if (header && !header.contains(event.target)) closeAccountMenu();
 });
 
-function accountInitial(name) {
-  return (name || "?").trim().charAt(0).toUpperCase() || "?";
-}
-
 function renderAccountMenu() {
   const menu = document.getElementById("account-menu");
   if (!menu) return;
@@ -110,28 +162,32 @@ function renderAccountMenu() {
     ? list
         .map((acc) => {
           const isActive = currentAccount?.uuid === acc.uuid;
+          // Chỉ tài khoản đang active mới có sẵn skin đã fetch (trang
+          // Account) để đồng bộ avatar thật; các tài khoản khác dùng avatar
+          // mineskin.eu tra theo tên (hoặc Steve nếu Offline) làm fallback.
+          const skinDataForAcc = isActive ? getCachedSkinDataFor(acc) : null;
+          const avatarUrl = getAccountAvatarFallbackUrl(
+            acc,
+            skinDataForAcc,
+            40,
+          );
+          const avatarSkinUrl = skinDataForAcc?.skinUrl || "";
+
           return `
             <div class="account-menu-item ${isActive ? "active" : ""}">
-              <button
-                class="account-menu-avatar"
-                style="border:none;padding:0;cursor:pointer;"
-                onclick="window.switchAccountUI('${acc.uuid}')"
-                title="${escapeHtml(acc.name)}"
-              >${escapeHtml(accountInitial(acc.name))}</button>
-              <button
-                class="account-menu-info"
-                style="border:none;background:transparent;padding:0;cursor:pointer;text-align:left;"
-                onclick="window.switchAccountUI('${acc.uuid}')"
-              >
+              <button class="account-menu-avatar" onclick="window.switchAccountUI('${acc.uuid}')" title="${escapeHtml(acc.name)}">
+                <img
+                  src="${avatarUrl}"
+                  data-skin-url="${escapeHtml(avatarSkinUrl)}"
+                  alt="${escapeHtml(acc.name)}"
+                />
+              </button>
+              <button class="account-menu-info" onclick="window.switchAccountUI('${acc.uuid}')">
                 <div class="account-menu-name">${escapeHtml(acc.name)}</div>
                 <div class="account-menu-type">${escapeHtml(typeAccount(acc.meta?.type))}</div>
               </button>
               ${isActive ? `<span class="account-menu-active-badge"><i class="fas fa-circle-check"></i></span>` : ""}
-              <button
-                class="account-menu-remove"
-                onclick="window.removeAccountUI('${acc.uuid}', event)"
-                title="${escapeHtml(t("account.menu.remove"))}"
-              >
+              <button class="account-menu-remove" onclick="window.removeAccountUI('${acc.uuid}', event)" title="${escapeHtml(t("account.menu.remove"))}">
                 <i class="fas fa-xmark"></i>
               </button>
             </div>
@@ -147,6 +203,8 @@ function renderAccountMenu() {
       <i class="fas fa-plus"></i> ${escapeHtml(t("account.menu.add"))}
     </button>
   `;
+
+  upgradeAvatarImages(menu);
 }
 
 // Cập nhật hiển thị nút Auth (tên tài khoản/nút mũi tên) — tách riêng khỏi
@@ -155,17 +213,35 @@ function renderAccountMenu() {
 function refreshAuthHeader() {
   const authBtn = document.querySelector("#auth-btn");
   const authIcon = document.querySelector("#auth-icon");
-  const authText = document.querySelector("#auth-btn span");
+  const authText = document.querySelector("#auth-btn div");
   const switchBtn = document.getElementById("account-switch-btn");
 
   if (!authBtn || !authIcon || !authText) return;
 
   if (currentAccount) {
-    authIcon.className = "fas fa-right-from-bracket";
-    authBtn.classList.remove("mode-login");
-    authBtn.classList.add("mode-logout");
-    authText.innerHTML = escapeHtml(currentAccount.name);
-    authBtn.onclick = async () => await logout();
+    try {
+      authIcon.className = "";
+      authBtn.classList.remove("mode-login");
+      authBtn.classList.add("mode-logout");
+      // Avatar đồng bộ với dropdown chuyển tài khoản/trang Account: hiện
+      // NGAY avatar mineskin.eu (offline/skin rỗng -> Steve, xem
+      // getAccountAvatarFallbackUrl) rồi nâng cấp lên avatar vẽ từ texture
+      // thật nếu đã có sẵn cache skin của tài khoản này (upgradeAvatarImages).
+      const cachedSkin = getCachedSkinDataFor(currentAccount);
+      const avatarUrl = getAccountAvatarFallbackUrl(
+        currentAccount,
+        cachedSkin,
+        32,
+      );
+      authText.innerHTML = `
+        <img src="${avatarUrl}" data-skin-url="${escapeHtml(cachedSkin?.skinUrl || "")}" alt="${escapeHtml(currentAccount.name)}" />
+        <span>${escapeHtml(currentAccount.name)}</span></br>
+        <small class="press-preview-skin">(skin)</small>
+      `;
+      authBtn.onclick = async () => showPage("account");
+    } catch (error) {
+      console.log(error?.message);
+    }
   } else {
     authIcon.className = "fas fa-user";
     authBtn.classList.remove("mode-logout");
@@ -182,6 +258,7 @@ function refreshAuthHeader() {
   }
 
   if (accountMenuOpen) renderAccountMenu();
+  upgradeAvatarImages(authBtn);
 }
 
 // Chuyển sang tài khoản đã lưu (không cần đăng nhập lại). LƯU Ý: với tài
@@ -292,41 +369,43 @@ function setUpdateSettingsStatus(html) {
 
 onUpdateStatus((status) => {
   if (status.status === "checking") {
-    setUpdateSettingsStatus("Đang kiểm tra cập nhật...");
+    setUpdateSettingsStatus(t("update.checking"));
   } else if (status.status === "not-available") {
     setUpdateSettingsStatus(
-      '<span class="status-success"><i class="fas fa-circle-check"></i> Bạn đang dùng bản mới nhất.</span>',
+      `<span class="status-success"><i class="fas fa-circle-check"></i> ${escapeHtml(t("update.upToDate"))}</span>`,
     );
   } else if (status.status === "available") {
     latestUpdateInfo = status;
     setUpdateSettingsStatus(
-      `<span class="status-info"><i class="fas fa-circle-info"></i> Có bản cập nhật mới v${escapeHtml(status.version)}.</span>`,
+      `<span class="status-info"><i class="fas fa-circle-info"></i> ${escapeHtml(t("update.newVersionAvailable", { version: status.version }))}</span>`,
     );
     if (config?.updateCheck?.dismissedVersion === status.version) return; // đã "Để sau" cho đúng bản này
     setUpdateBanner({
-      title: `Có bản cập nhật mới: v${status.version}`,
-      desc: "Bạn có muốn tải và cài đặt ngay bây giờ không?",
+      title: t("update.banner.newVersionTitle", { version: status.version }),
+      desc: t("update.banner.confirmDownload"),
       actionsHtml: `
-        <button onclick="window.downloadUpdateUI()" class="btn-update-primary">Cập nhật ngay</button>
-        <button onclick="window.dismissUpdateBanner(true)" class="btn-update-secondary">Để sau</button>
+        <button onclick="window.downloadUpdateUI()" class="btn-update-primary">${escapeHtml(t("update.banner.updateNow"))}</button>
+        <button onclick="window.dismissUpdateBanner(true)" class="btn-update-secondary">${escapeHtml(t("update.banner.later"))}</button>
       `,
     });
   } else if (status.status === "downloading") {
     setUpdateBanner({
-      title: `Đang tải bản cập nhật${latestUpdateInfo?.version ? " v" + latestUpdateInfo.version : ""}...`,
+      title: `${t("update.banner.downloading")}${latestUpdateInfo?.version ? " v" + latestUpdateInfo.version : ""}...`,
       desc: `${status.percent}%`,
       actionsHtml: "",
       percent: status.percent,
     });
-    setUpdateSettingsStatus(`Đang tải... ${status.percent}%`);
+    setUpdateSettingsStatus(
+      `${t("update.banner.downloadingShort")} ${status.percent}%`,
+    );
   } else if (status.status === "downloaded") {
     setUpdateBanner({
-      title: "Đã tải xong bản cập nhật!",
-      desc: "Khởi động lại để hoàn tất cài đặt.",
-      actionsHtml: `<button onclick="window.installUpdateUI()" class="btn-update-primary">Khởi động lại &amp; Cài đặt</button>`,
+      title: t("update.banner.downloadedTitle"),
+      desc: t("update.banner.downloadedDesc"),
+      actionsHtml: `<button onclick="window.installUpdateUI()" class="btn-update-primary">${escapeHtml(t("update.banner.restartInstall"))}</button>`,
     });
     setUpdateSettingsStatus(
-      '<span class="status-success"><i class="fas fa-circle-check"></i> Đã tải xong — khởi động lại để cài đặt.</span>',
+      `<span class="status-success"><i class="fas fa-circle-check"></i> ${escapeHtml(t("update.downloadedShort"))}</span>`,
     );
   } else if (status.status === "error") {
     console.error("[update]", status.message);
@@ -337,12 +416,12 @@ onUpdateStatus((status) => {
 });
 
 window.checkForUpdatesUI = async function () {
-  setUpdateSettingsStatus("Đang kiểm tra...");
+  setUpdateSettingsStatus(t("update.checking"));
   try {
     const portable = await isPortableBuild();
     if (portable) {
       setUpdateSettingsStatus(
-        '<span class="status-info"><i class="fas fa-circle-info"></i> Bản portable không hỗ trợ tự động cập nhật — vui lòng tải bản cài đặt mới nhất thủ công từ trang phát hành.</span>',
+        `<span class="status-info"><i class="fas fa-circle-info"></i> ${escapeHtml(t("update.portableNotSupported"))}</span>`,
       );
       return;
     }
@@ -360,7 +439,7 @@ window.checkForUpdatesUI = async function () {
 
 window.downloadUpdateUI = async function () {
   setUpdateBanner({
-    title: "Đang chuẩn bị tải...",
+    title: t("update.banner.preparingDownload"),
     desc: "",
     actionsHtml: "",
     percent: 0,
@@ -369,14 +448,14 @@ window.downloadUpdateUI = async function () {
     const res = await downloadUpdate();
     if (!res.ok) {
       setUpdateBanner({
-        title: "Không thể tải bản cập nhật",
+        title: t("update.banner.downloadFailed"),
         desc: res.error,
-        actionsHtml: `<button onclick="window.downloadUpdateUI()" class="btn-update-secondary">Thử lại</button>`,
+        actionsHtml: `<button onclick="window.downloadUpdateUI()" class="btn-update-secondary">${escapeHtml(t("common.retry"))}</button>`,
       });
     }
   } catch (e) {
     setUpdateBanner({
-      title: "Không thể tải bản cập nhật",
+      title: t("update.banner.downloadFailed"),
       desc: e?.message || "",
       actionsHtml: "",
     });
@@ -419,7 +498,19 @@ function showProgress(label, percent) {
   if (labelEl) labelEl.textContent = label;
   const clamped = Math.max(0, Math.min(100, percent ?? 0));
   if (percentEl) percentEl.textContent = clamped + "%";
-  if (fillEl) fillEl.style.width = clamped + "%";
+  // ĐÃ ĐỔI: vòng tròn tiến trình trước đây vẽ bằng CSS conic-gradient +
+  // mask, nhưng bị vỡ hình (méo, không phải hình tròn đều) trên Electron
+  // khi kết hợp cùng animation + backdrop-filter. Giờ chuyển sang SVG
+  // <circle> với stroke-dasharray/stroke-dashoffset — cách vẽ vòng tròn
+  // tiến trình chuẩn, luôn hiển thị đúng trên mọi engine render.
+  if (fillEl) {
+    const radius = 27; // phải khớp với thuộc tính r trong index.html
+    const circumference = 2 * Math.PI * radius;
+    const offset = circumference - (clamped / 100) * circumference;
+    fillEl.style.strokeDasharray = `${circumference}`;
+    fillEl.style.strokeDashoffset = `${offset}`;
+    fillEl.style.width = clamped + "%"; // giữ lại để tương thích ngược, không còn tác dụng thị giác
+  }
 }
 
 function hideProgress() {
@@ -440,13 +531,13 @@ function setPlayButtonMode(mode) {
     btn.classList.remove("mode-normal");
     btn.classList.add("mode-cancel");
     if (icon) icon.className = "fas fa-stop";
-    if (text) text.textContent = "Dừng tải";
+    if (text) text.textContent = t("common.stopDownload");
   } else {
     btn.onclick = () => window.startGame();
     btn.classList.remove("mode-cancel");
     btn.classList.add("mode-normal");
     if (icon) icon.className = "fas fa-play";
-    if (text) text.textContent = "Bắt đầu";
+    if (text) text.textContent = t("common.start");
   }
 }
 
@@ -501,45 +592,153 @@ window.showPage = async function (page) {
   // Cập nhật nút Auth (tên tài khoản / nút chuyển tài khoản)
   refreshAuthHeader();
 
-  if (page === "home") {
-    profilesCache = await listProfiles();
-    content.innerHTML = await renderPage(
-      currentAccount,
-      config,
-      getVersionList,
-      findLastProfile(),
-    );
-  } else if (page === "versions") {
-    content.innerHTML = await renderPage();
-    await window.refreshProfilesList();
-  } else if (page === "settings") {
-    profilesCache = profilesCache.length ? profilesCache : await listProfiles();
-    content.innerHTML = await renderPage(config, findLastProfile());
-    const versionLabel = document.getElementById("app-version-label");
-    if (versionLabel) versionLabel.textContent = await getAppVersion();
-  } else if (page === "login") {
-    content.innerHTML = await renderPage(currentAccount, auth);
-  } else if (page === "mods") {
-    profilesCache = profilesCache.length ? profilesCache : await listProfiles();
-    const modded = profilesCache.filter((p) => p.loader !== "vanilla");
-    const preferredId =
-      config?.lastProfileId && modded.some((p) => p.id === config.lastProfileId)
-        ? config.lastProfileId
-        : modded[0]?.id || null;
-    let bodyHtml = "";
-    if (preferredId) {
-      const [mods, packs] = await Promise.all([
-        listMods(preferredId),
-        listResourcePacks(preferredId),
-      ]);
-      bodyHtml = renderModsBody(preferredId, mods, packs);
+  switch (page) {
+    case "home": {
+      profilesCache = await listProfiles();
+      content.innerHTML = await renderPage(
+        currentAccount,
+        config,
+        getVersionList,
+        findLastProfile(),
+      );
+      break;
     }
-    content.innerHTML = renderPage(profilesCache, preferredId, bodyHtml);
+    case "versions": {
+      content.innerHTML = await renderPage();
+      await window.refreshProfilesList();
+      break;
+    }
+    case "settings": {
+      profilesCache = profilesCache.length
+        ? profilesCache
+        : await listProfiles();
+      content.innerHTML = await renderPage(config, findLastProfile());
+      const versionLabel = document.getElementById("app-version-label");
+      if (versionLabel) versionLabel.textContent = await getAppVersion();
+      break;
+    }
+    case "login": {
+      content.innerHTML = await renderPage(currentAccount, auth);
+      break;
+    }
+    case "mods": {
+      profilesCache = profilesCache.length
+        ? profilesCache
+        : await listProfiles();
+      const modded = profilesCache.filter((p) => p.loader !== "vanilla");
+      const preferredId =
+        config?.lastProfileId &&
+        modded.some((p) => p.id === config.lastProfileId)
+          ? config.lastProfileId
+          : modded[0]?.id || null;
+      let bodyHtml = "";
+      if (preferredId) {
+        const [mods, packs] = await Promise.all([
+          listMods(preferredId),
+          listResourcePacks(preferredId),
+        ]);
+        bodyHtml = renderModsBody(preferredId, mods, packs);
+      }
+      content.innerHTML = renderPage(profilesCache, preferredId, bodyHtml);
+      break;
+    }
+    case "account": {
+      // Lấy sẵn thông tin skin qua IPC (skin:get) trước khi render — cùng
+      // pattern với "mods" ở trên (renderModsBody nhận sẵn mods/packs thay
+      // vì tự gọi IPC bên trong module render thuần).
+      let skinData = null;
+      if (currentAccount) {
+        try {
+          currentAccount = await window.api.refreshAccount(currentAccount);
+          upsertAccountAndActivate(currentAccount);
+          await saveConfig(config);
+          skinData = await getSkinInfo(currentAccount);
+        } catch (e) {
+          console.error("[showPage:account] getSkinInfo", e);
+        }
+      }
+      cacheCurrentAccountSkinData(currentAccount, skinData);
+      content.innerHTML = renderAccount(currentAccount, skinData);
+      window.initSkinPreview?.();
+      window.initAccountAvatar?.();
+      // Đồng bộ avatar vừa fetch được sang nút Auth/dropdown chuyển tài
+      // khoản (đang hiển thị avatar fallback trước đó).
+      refreshAuthHeader();
+      break;
+    }
+    default: {
+      content.innerHTML = renderNotfound;
+      break;
+    }
   }
 };
 
+/** */
+// Dialog dùng chung thay cho alert()/confirm() mặc định của trình duyệt —
+// trả về Promise<boolean> giống confirm() (true = bấm OK/Xác nhận).
+// type: 'error' | 'success' | 'info' | 'confirm'
+
+let _dialogResolve = null;
+
+const DIALOG_ICONS = {
+  error: "fa-circle-exclamation",
+  success: "fa-circle-check",
+  info: "fa-circle-info",
+  confirm: "fa-triangle-exclamation",
+};
+
+window.appDialog = function ({
+  title,
+  message,
+  type = "info",
+  confirmText = "OK",
+  cancelText,
+  danger = false,
+} = {}) {
+  const modal = document.getElementById("app-dialog-modal");
+  const iconBox = document.getElementById("app-dialog-icon");
+  const iconI = document.getElementById("app-dialog-icon-i");
+  const titleEl = document.getElementById("app-dialog-title");
+  const msgEl = document.getElementById("app-dialog-message");
+  const cancelBtn = document.getElementById("app-dialog-cancel-btn");
+  const confirmBtn = document.getElementById("app-dialog-confirm-btn");
+  if (!modal) return Promise.resolve(false);
+
+  iconBox.className = `app-dialog-icon app-dialog-icon--${type}`;
+  iconI.className = `fas ${DIALOG_ICONS[type] || DIALOG_ICONS.info}`;
+  titleEl.textContent =
+    title ||
+    (type === "error" ? t("dialog.errorTitle") : t("dialog.infoTitle"));
+  msgEl.textContent =
+    typeof message === "string"
+      ? message
+      : (message?.message ?? String(message ?? ""));
+
+  // Chỉ hiện nút Huỷ khi thực sự là hộp thoại xác nhận (confirm)
+  cancelBtn.style.display = type === "confirm" ? "" : "none";
+  confirmBtn.textContent = confirmText;
+  cancelBtn.textContent = cancelText || t("common.cancel");
+  confirmBtn.classList.toggle("btn-dialog-confirm--danger", danger);
+
+  modal.classList.add("show");
+
+  return new Promise((resolve) => {
+    _dialogResolve = resolve;
+  });
+};
+
+window.closeAppDialog = function (result) {
+  document.getElementById("app-dialog-modal")?.classList.remove("show");
+  if (_dialogResolve) {
+    _dialogResolve(result);
+    _dialogResolve = null;
+  }
+};
+
+/*******************************/
+
 window.showDialog = function (rawMessage) {
-  if (!rawMessage) return "Đã xảy ra lỗi không xác định";
+  if (!rawMessage) return t("common.unknownError");
 
   let msg =
     typeof rawMessage === "string"
@@ -573,7 +772,7 @@ window.showDialog = function (rawMessage) {
 // Hàm đóng lỗi (nếu chưa có)
 window.dismissLoginError = function () {
   const errorBox = document.getElementById("login-error");
-  if (errorBox) errorBox.classList.remove("show", "shake");
+  if (errorBox) errorBox.classList.remove("show");
 };
 
 // ===================== Cấu hình (Profiles) =====================
@@ -627,15 +826,23 @@ window.refreshProfilesList = async function () {
 };
 
 window.toggleProfileMenu = function (id) {
-  // Đóng tất cả menu khác
+  // Đóng tất cả menu khác (và bỏ class menu-open ở hàng chứa nó)
   document.querySelectorAll('[id^="menu-"]').forEach((el) => {
     if (el.id !== `menu-${id}`) {
       el.classList.remove("show");
+      el.closest(".profile-row")?.classList.remove("menu-open");
     }
   });
 
   // Bật/tắt menu hiện tại
-  document.getElementById(`menu-${id}`)?.classList.toggle("show");
+  const menuEl = document.getElementById(`menu-${id}`);
+  const isShowing = menuEl?.classList.toggle("show");
+  // FIX lỗi dropdown "..." bị chìm dưới hàng kế tiếp: mỗi .profile-row có
+  // backdrop-filter nên tự tạo stacking context riêng, khiến z-index của
+  // dropdown không "thoát" ra ngoài hàng chứa nó để đè lên hàng bên dưới.
+  // CSS đã xử lý qua :has(), nhưng thêm class ở đây làm fallback cho các
+  // bản Electron/Chromium cũ chưa hỗ trợ :has().
+  menuEl?.closest(".profile-row")?.classList.toggle("menu-open", !!isShowing);
 };
 
 window.deleteProfileUI = async function (id) {
@@ -704,7 +911,7 @@ async function ensureGameVersionsLoaded() {
 window.reloadVanillaVersions = async function () {
   const select = document.getElementById("vanilla-version-select");
   if (!select) return;
-  select.innerHTML = `<option>Đang tải danh sách...</option>`;
+  select.innerHTML = `<option>${t("profileModal.loading")}</option>`;
 
   const versions = await ensureGameVersionsLoaded();
   const showRelease =
@@ -719,7 +926,7 @@ window.reloadVanillaVersions = async function () {
 
   select.innerHTML = ids.length
     ? ids.map((id) => `<option value="${id}">${id}</option>`).join("")
-    : `<option value="">Không có phiên bản phù hợp</option>`;
+    : `<option value="">${t("profileModal.noMatchingVersion")}</option>`;
 };
 
 window.ensureForgeMcOptions = async function () {
@@ -737,20 +944,20 @@ window.reloadForgeBuilds = async function () {
   const mcSelect = document.getElementById("forge-mc-select");
   const buildSelect = document.getElementById("forge-build-select");
   if (!mcSelect || !buildSelect || !mcSelect.value) return;
-  buildSelect.innerHTML = `<option>Đang tải danh sách Forge...</option>`;
+  buildSelect.innerHTML = `<option>${t("profileModal.loadingLoaderList", { loader: "Forge" })}</option>`;
   try {
     const builds = await getLoaderVersions("forge", mcSelect.value);
     buildSelect.innerHTML = builds.length
       ? builds
           .map(
             (b) =>
-              `<option value="${b.version}">${b.version}${b.type === "recommended" ? " (khuyên dùng)" : b.type === "latest" ? " (mới nhất)" : ""}</option>`,
+              `<option value="${b.version}">${b.version}${b.type === "recommended" ? ` (${t("profileModal.recommended")})` : b.type === "latest" ? ` (${t("profileModal.latest")})` : ""}</option>`,
           )
           .join("")
-      : `<option value="">Không có bản Forge cho phiên bản này</option>`;
+      : `<option value="">${t("profileModal.noLoaderBuild", { loader: "Forge" })}</option>`;
   } catch (e) {
     console.error("[reloadForgeBuilds]", e);
-    buildSelect.innerHTML = `<option value="">Lỗi tải danh sách Forge: ${e?.message || "không rõ nguyên nhân"}</option>`;
+    buildSelect.innerHTML = `<option value="">${t("profileModal.loadingLoaderListError", { loader: "Forge", error: e?.message || t("profileModal.unknownReason") })}</option>`;
   }
 };
 
@@ -769,17 +976,17 @@ window.reloadNeoForgeBuilds = async function () {
   const mcSelect = document.getElementById("neoforge-mc-select");
   const buildSelect = document.getElementById("neoforge-build-select");
   if (!mcSelect || !buildSelect || !mcSelect.value) return;
-  buildSelect.innerHTML = `<option>Đang tải danh sách NeoForge...</option>`;
+  buildSelect.innerHTML = `<option>${t("profileModal.loadingLoaderList", { loader: "NeoForge" })}</option>`;
   try {
     const builds = await getLoaderVersions("neoforge", mcSelect.value);
     buildSelect.innerHTML = builds.length
       ? builds
           .map((b) => `<option value="${b.version}">${b.version}</option>`)
           .join("")
-      : `<option value="">Không có bản NeoForge cho phiên bản này</option>`;
+      : `<option value="">${t("profileModal.noLoaderBuild", { loader: "NeoForge" })}</option>`;
   } catch (e) {
     console.error("[reloadNeoForgeBuilds]", e);
-    buildSelect.innerHTML = `<option value="">Lỗi tải danh sách NeoForge: ${e?.message || "không rõ nguyên nhân"}</option>`;
+    buildSelect.innerHTML = `<option value="">${t("profileModal.loadingLoaderListError", { loader: "NeoForge", error: e?.message || t("profileModal.unknownReason") })}</option>`;
   }
 };
 
@@ -798,7 +1005,7 @@ window.reloadFabricBuilds = async function () {
   const mcSelect = document.getElementById("fabric-mc-select");
   const buildSelect = document.getElementById("fabric-build-select");
   if (!mcSelect || !buildSelect || !mcSelect.value) return;
-  buildSelect.innerHTML = `<option>Đang tải danh sách Fabric...</option>`;
+  buildSelect.innerHTML = `<option>${t("profileModal.loadingLoaderList", { loader: "Fabric" })}</option>`;
   try {
     const builds = await getLoaderVersions("fabric", mcSelect.value);
     buildSelect.innerHTML = builds.length
@@ -808,10 +1015,10 @@ window.reloadFabricBuilds = async function () {
               `<option value="${b.version}">${b.version}${b.stable ? "" : " (beta)"}</option>`,
           )
           .join("")
-      : `<option value="">Không có bản Fabric cho phiên bản này</option>`;
+      : `<option value="">${t("profileModal.noLoaderBuild", { loader: "Fabric" })}</option>`;
   } catch (e) {
     console.error("[reloadFabricBuilds]", e);
-    buildSelect.innerHTML = `<option value="">Lỗi tải danh sách Fabric: ${e?.message || "không rõ nguyên nhân"}</option>`;
+    buildSelect.innerHTML = `<option value="">${t("profileModal.loadingLoaderListError", { loader: "Fabric", error: e?.message || t("profileModal.unknownReason") })}</option>`;
   }
 };
 
@@ -846,9 +1053,11 @@ window.submitNewProfile = async function () {
   }
 
   if (!gameVersion)
-    return showNewProfileError("Vui lòng chọn phiên bản Minecraft.");
+    return showNewProfileError(t("profileModal.selectMcVersionFirst"));
   if (loader !== "vanilla" && !loaderVersion)
-    return showNewProfileError(`Vui lòng chọn phiên bản ${loader}.`);
+    return showNewProfileError(
+      t("profileModal.selectLoaderVersion", { loader }),
+    );
 
   try {
     await createProfile({
@@ -877,7 +1086,7 @@ window.submitNewProfile = async function () {
     window.closeNewProfileModal();
     await window.refreshProfilesList();
   } catch (e) {
-    showNewProfileError(e?.message || "Không thể tạo cấu hình.");
+    showNewProfileError(e?.message || t("profileModal.createFailed"));
   }
 };
 
@@ -918,8 +1127,26 @@ window.startGame = async function () {
   isLaunching = true;
   cancelRequestedByUser = false;
   setPlayButtonMode("cancel");
-  showProgress("Đang chuẩn bị khởi chạy...", 0);
+  showProgress(t("launch.checkingSession"), 0);
 
+  // Kiểm tra + làm mới token trước khi chơi. Nếu hết hạn hẳn (refresh token
+  // cũng chết) thì bắt về trang login thay vì để launchGame() ném lỗi khó hiểu
+  // giữa chừng khi đang tải/launch.
+  try {
+    currentAccount = await window.api.refreshAccount(currentAccount);
+    upsertAccountAndActivate(currentAccount);
+    await saveConfig(config);
+  } catch (e) {
+    // console.error("[startGame] Refresh token thất bại:", e);
+    hideProgress();
+    setPlayButtonMode("normal");
+    isLaunching = false;
+    alert(t("launch.sessionExpired", { message: e.message }));
+    showPage("login");
+    return;
+  }
+
+  showProgress(t("launch.preparingLaunch"), 0);
   try {
     // Thanh tiến trình sẽ được ẩn khi nhận sự kiện 'launched'/'closed' ở trên
     await launchGame(currentAccount, profileId);
@@ -928,7 +1155,11 @@ window.startGame = async function () {
     hideProgress();
     setPlayButtonMode("normal");
     if (!cancelRequestedByUser) {
-      alert("Lỗi: " + e.message);
+      window.appDialog({
+        type: "error",
+        title: t("launch.cannotLaunch"),
+        message: e,
+      });
     }
   } finally {
     isLaunching = false;
@@ -946,16 +1177,7 @@ window.cancelDownload = async function () {
   // launchGame() thực sự kết thúc (bị huỷ).
   if (btn) btn.disabled = true;
   try {
-    const hadActiveTask = await cancelInstall();
-    if (!hadActiveTask) {
-      // Không có tác vụ tải nào đang chạy để huỷ ngay lúc này (ví dụ đang ở
-      // giữa 2 bước, hoặc đang trong lúc mclc tự spawn Java — bước đó không
-      // thể ngắt giữa chừng, xem ghi chú ở launcher.js). Lá cờ huỷ vẫn được
-      // ghi nhận và sẽ chặn lại NGAY khi có cơ hội tiếp theo.
-      console.log(
-        "[cancelDownload] Đã ghi nhận yêu cầu dừng, sẽ dừng ở bước kế tiếp.",
-      );
-    }
+    await cancelInstall();
   } catch (e) {
     console.error("[cancelDownload]", e);
   }
@@ -1014,19 +1236,19 @@ window.toggleAutoRam = function () {
 window.checkJavaStatus = async function () {
   const box = document.getElementById("java-status");
   if (!box) return;
-  box.textContent = "Đang kiểm tra...";
+  box.textContent = t("settings.java.checking");
   try {
     const profileId = findLastProfile()?.id;
     const result = await checkJava(profileId);
     if (!result.installed) {
-      box.innerHTML = `<span class="status-info"><i class="fas fa-circle-info"></i> Chưa tìm thấy Java trên máy. Không sao — khi bấm "Bắt đầu", launcher sẽ tự tải Java${result.requiredMajor ? ` ${result.requiredMajor}+` : ""} phù hợp, không cần cài thủ công.</span>`;
+      box.innerHTML = `<span class="status-info"><i class="fas fa-circle-info"></i> ${t("settings.java.notFound", { extra: result.requiredMajor ? ` ${result.requiredMajor}+` : "" })}</span>`;
     } else if (result.compatible) {
-      box.innerHTML = `<span class="status-success"><i class="fas fa-circle-check"></i> Đã cài Java ${result.installedMajor}${result.requiredMajor ? ` (yêu cầu ${result.requiredMajor}+ cho ${result.gameVersion})` : ""} — tương thích.</span>`;
+      box.innerHTML = `<span class="status-success"><i class="fas fa-circle-check"></i> ${t("settings.java.compatible", { major: result.installedMajor, extra: result.requiredMajor ? ` (${t("settings.java.requiredFor", { required: result.requiredMajor, version: result.gameVersion })})` : "" })}</span>`;
     } else {
-      box.innerHTML = `<span class="status-info"><i class="fas fa-circle-info"></i> Máy đang cài Java ${result.installedMajor}, nhưng cấu hình "${result.gameVersion}" cần Java ${result.requiredMajor}+ — launcher sẽ tự tải bản Java phù hợp riêng khi bấm "Bắt đầu", không ảnh hưởng tới Java hệ thống.</span>`;
+      box.innerHTML = `<span class="status-info"><i class="fas fa-circle-info"></i> ${t("settings.java.incompatible", { installed: result.installedMajor, version: result.gameVersion, required: result.requiredMajor })}</span>`;
     }
   } catch (e) {
-    box.innerHTML = `<span class="status-error"><i class="fas fa-circle-xmark"></i> Không thể kiểm tra Java: ${e?.message || "lỗi không rõ"}</span>`;
+    box.innerHTML = `<span class="status-error"><i class="fas fa-circle-xmark"></i> ${t("settings.java.checkFailed", { error: e?.message || t("profileModal.unknownReason") })}</span>`;
   }
 };
 
@@ -1037,7 +1259,7 @@ window.checkJavaStatus = async function () {
 window.checkMirrorsStatus = async function () {
   const box = document.getElementById("mirror-status");
   if (!box) return;
-  box.textContent = "Đang kiểm tra...";
+  box.textContent = t("settings.network.checking");
   try {
     const results = await checkMirrors();
     box.innerHTML = results
@@ -1053,7 +1275,7 @@ window.checkMirrorsStatus = async function () {
       })
       .join("");
   } catch (e) {
-    box.innerHTML = `<span class="status-error"><i class="fas fa-circle-xmark"></i> Không thể kiểm tra: ${e?.message || "lỗi không rõ"}</span>`;
+    box.innerHTML = `<span class="status-error"><i class="fas fa-circle-xmark"></i> ${t("settings.network.checkFailed", { error: e?.message || t("profileModal.unknownReason") })}</span>`;
   }
 };
 
@@ -1089,7 +1311,7 @@ window.toggleModUI = async function (profileId, file, enabled) {
   try {
     await setModEnabled(profileId, file, enabled);
   } catch (e) {
-    alert(window.showDialog(e));
+    window.appDialog({ type: "error", message: e });
   } finally {
     await reloadModsBody(profileId);
   }
@@ -1100,7 +1322,7 @@ window.deleteModUI = async function (profileId, file) {
   try {
     await deleteMod(profileId, file);
   } catch (e) {
-    alert(window.showDialog(e));
+    window.appDialog({ type: "error", message: e });
   } finally {
     await reloadModsBody(profileId);
   }
@@ -1108,6 +1330,10 @@ window.deleteModUI = async function (profileId, file) {
 
 window.openModsFolderUI = async function (profileId) {
   await openModsFolder(profileId);
+};
+
+window.openResourcePacksFolderUI = async function (profileId) {
+  await openResourcePacksFolder(profileId);
 };
 
 window.chooseGameFolder = async function () {
@@ -1213,11 +1439,11 @@ window.doOfflineLogin = async function () {
   const username = input ? input.value.trim() : "";
 
   if (!username) {
-    showDialog("Vui lòng nhập tên nhân vật.");
+    showDialog(t("login.offline.enterUsername"));
     return;
   }
   if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) {
-    showDialog("Tên chỉ gồm chữ, số, dấu gạch dưới (3-16 ký tự).");
+    showDialog(t("login.offline.invalidUsername"));
     return;
   }
 
@@ -1237,7 +1463,7 @@ window.doElyByLogin = async function () {
   const password = passwordInput ? passwordInput.value : "";
 
   if (!username || !password) {
-    showDialog("Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu ely.by.");
+    showDialog(t("login.elyby.missingCredentials"));
     return;
   }
 
@@ -1299,7 +1525,7 @@ function applyStaticTranslations() {
     const el = document.getElementById(id);
     if (el) el.textContent = t(key);
   }
-  const authText = document.querySelector("#auth-btn span");
+  const authText = document.querySelector("#auth-btn div");
   if (authText && !currentAccount) authText.innerHTML = t("common.login");
 }
 
@@ -1321,6 +1547,219 @@ window.changeLauncherOption = async function (launch) {
   config.launch = launch;
   await saveConfig(config);
   await showPage(currentPageName);
+};
+
+// ===================== Trang Tài khoản: xem / đổi skin =====================
+// Vẽ preview 2D mặt trước từ texture skin gốc (ảnh 64x64, hoặc 64x32 kiểu
+// cũ) lên <canvas> — cắt-dán đúng các vùng UV mặt trước (đầu, thân, 2 tay,
+// 2 chân) kèm lớp overlay (mũ/áo khoác/tay áo/ống quần), không cần thư viện
+// render 3D nào. Với skin định dạng cũ (64x32) không có vùng riêng cho tay/
+// chân trái, nên lật ngang bản tay/chân phải để dùng tạm — đủ để xem trước,
+// không cần chính xác tuyệt đối.
+// function drawSkinFront(canvas, img, variant) {
+//   const armW = variant === "slim" ? 3 : 4;
+//   const legW = 4;
+//   const SCALE = 8;
+//   const totalW = armW * 2 + 8;
+//   const totalH = 32;
+//   canvas.width = totalW * SCALE;
+//   canvas.height = totalH * SCALE;
+
+//   const ctx = canvas.getContext("2d");
+//   ctx.imageSmoothingEnabled = false;
+//   ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+//   const isNewFormat = img.naturalHeight >= 64;
+//   const draw = (sx, sy, sw, sh, dx, dy, dw, dh) =>
+//     ctx.drawImage(
+//       img,
+//       sx,
+//       sy,
+//       sw,
+//       sh,
+//       dx * SCALE,
+//       dy * SCALE,
+//       dw * SCALE,
+//       dh * SCALE,
+//     );
+
+//   // Đầu (lớp da + lớp mũ overlay)
+//   draw(8, 8, 8, 8, armW, 0, 8, 8);
+//   draw(40, 8, 8, 8, armW, 0, 8, 8);
+
+//   // Thân (lớp da + lớp áo khoác overlay)
+//   draw(20, 20, 8, 12, armW, 8, 8, 12);
+//   draw(20, 36, 8, 12, armW, 8, 8, 12);
+
+//   // Tay phải (lớp da + lớp tay áo overlay)
+//   draw(44, 20, armW, 12, 0, 8, armW, 12);
+//   draw(44, 36, armW, 12, 0, 8, armW, 12);
+
+//   // Tay trái
+//   if (isNewFormat) {
+//     draw(36, 52, armW, 12, armW + 8, 8, armW, 12);
+//     draw(52, 52, armW, 12, armW + 8, 8, armW, 12);
+//   } else {
+//     ctx.save();
+//     ctx.translate((armW * 2 + 8) * SCALE, 0);
+//     ctx.scale(-1, 1);
+//     draw(44, 20, armW, 12, 0, 8, armW, 12);
+//     ctx.restore();
+//   }
+
+//   // Chân phải (lớp da + lớp ống quần overlay)
+//   draw(4, 20, legW, 12, armW, 20, legW, 12);
+//   draw(4, 36, legW, 12, armW, 20, legW, 12);
+
+//   // Chân trái
+//   if (isNewFormat) {
+//     draw(20, 52, legW, 12, armW + legW, 20, legW, 12);
+//     draw(4, 52, legW, 12, armW + legW, 20, legW, 12);
+//   } else {
+//     ctx.save();
+//     ctx.translate((armW + legW * 2) * SCALE, 0);
+//     ctx.scale(-1, 1);
+//     draw(4, 20, legW, 12, armW, 20, legW, 12);
+//     ctx.restore();
+//   }
+// }
+
+// Gọi lại sau mỗi lần đổ HTML có chứa canvas.skin-preview-canvas (render lần
+// đầu trang Account, hoặc sau khi refresh #skin-card-body ở dưới).
+// Lưu các viewer theo từng container để có thể dispose sau này
+//
+// Gọi lại sau mỗi lần đổ HTML có chứa .skin-preview-3d
+// (render lần đầu trang Account, hoặc sau khi refresh #skin-card-body)
+//
+const viewers = new Map();
+window.initSkinPreview = function () {
+  document
+    .querySelectorAll(".skin-preview-3d[data-skin-url]")
+    .forEach((container) => {
+      const url = container.dataset.skinUrl;
+      const model = container.dataset.model || "default"; // "default" | "slim"
+      if (!url) return;
+
+      // Nếu đã có viewer cũ ở container này thì hủy trước
+      if (viewers.has(container)) {
+        viewers.get(container).dispose();
+        viewers.delete(container);
+      }
+
+      // Xóa nội dung cũ (nếu có)
+      container.innerHTML = "";
+
+      const viewer = new SkinViewer({
+        width: container.clientWidth || 220,
+        height: container.clientHeight || 320,
+        skin: url,
+        model: model === "slim" ? "slim" : "default",
+      });
+
+      container.appendChild(viewer.canvas);
+
+      // Animation
+      viewer.animation = new WalkingAnimation();
+      viewer.animation.speed = 0.6;
+
+      // Cho phép xoay + zoom
+      viewer.controls.enableRotate = true;
+      viewer.controls.enableZoom = true;
+      viewer.controls.enablePan = false;
+
+      // Lưu lại để dispose sau
+      viewers.set(container, viewer);
+
+      // Tự resize khi container thay đổi kích thước
+      const resizeObserver = new ResizeObserver(() => {
+        if (viewer && container) {
+          viewer.width = container.clientWidth;
+          viewer.height = container.clientHeight;
+        }
+      });
+      resizeObserver.observe(container);
+    });
+};
+
+// Nâng cấp avatar tóm tắt (#account-avatar-img) từ ảnh mineskin.eu (đặt sẵn
+// đồng bộ lúc render) sang avatar vẽ từ chính texture skin thật, một khi
+// ảnh skin tải xong — vì getSkinAvatarDataUrl() là async nên không thể gán
+// thẳng vào src lúc render chuỗi HTML đồng bộ. Nếu không có data-skin-url
+// (tài khoản Offline/Ely.by chưa có skin thật) thì giữ nguyên avatar
+// mineskin.eu mặc định, không làm gì thêm.
+window.initAccountAvatar = function () {
+  const img = document.getElementById("account-avatar-img");
+  if (!img) return;
+  const skinUrl = img.dataset.skinUrl;
+  if (!skinUrl) return;
+  getSkinAvatarDataUrl(skinUrl, 144)
+    .then((dataUrl) => {
+      img.src = dataUrl;
+    })
+    .catch((e) => console.error("[initAccountAvatar]", e));
+};
+
+// Mở dialog chọn ảnh PNG (xử lý ở main process, xem src/core/skin.js) rồi
+// upload làm skin mới cho tài khoản Microsoft đang đăng nhập.
+window.uploadSkinUI = async function (variant) {
+  if (!currentAccount) return;
+  const statusEl = document.getElementById("skin-upload-status");
+  const btns = document.querySelectorAll(".skin-upload-btn");
+  btns.forEach((b) => (b.disabled = true));
+  if (statusEl) {
+    statusEl.innerHTML = `<span class="status-info"><i class="fas fa-spinner fa-spin"></i> Đang tải skin lên...</span>`;
+  }
+
+  try {
+    const result = await selectAndUploadSkin(currentAccount, variant);
+    if (result === null) {
+      // Người dùng bấm Huỷ ở dialog chọn file — không phải lỗi.
+      if (statusEl) statusEl.innerHTML = "";
+      return;
+    }
+    if (statusEl) {
+      statusEl.innerHTML = `<span class="status-success"><i class="fas fa-circle-check"></i> Đã cập nhật skin!</span>`;
+      setTimeout(() => {
+        if (statusEl) statusEl.innerHTML = "";
+      }, 2500);
+    }
+    await window.reloadAccountSkin();
+  } catch (e) {
+    console.error("[uploadSkinUI]", e);
+    if (statusEl) {
+      statusEl.innerHTML = `<span class="status-error"><i class="fas fa-circle-xmark"></i> ${escapeHtml(e?.message || t("common.unknownError"))}</span>`;
+    }
+  } finally {
+    btns.forEach((b) => (b.disabled = false));
+  }
+};
+
+// Chỉ refresh phần #skin-card-body (không dựng lại cả trang Account), giống
+// pattern reloadModsBody() ở trên.
+window.reloadAccountSkin = async function () {
+  const box = document.getElementById("skin-card-body");
+  if (!box || !currentAccount) return;
+  let skinData = null;
+  try {
+    skinData = await getSkinInfo(currentAccount);
+  } catch (e) {
+    console.error("[reloadAccountSkin]", e);
+  }
+  box.innerHTML = renderSkinCardBody(currentAccount, skinData);
+  window.initSkinPreview?.();
+  cacheCurrentAccountSkinData(currentAccount, skinData);
+
+  // Avatar tóm tắt ở đầu trang nằm NGOÀI #skin-card-body nên không tự refresh
+  // theo — cập nhật data-skin-url sang skin mới rồi nâng cấp lại avatar.
+  const avatarImg = document.getElementById("account-avatar-img");
+  if (avatarImg) {
+    avatarImg.dataset.skinUrl = skinData?.skinUrl || "";
+    window.initAccountAvatar?.();
+  }
+
+  // Đồng bộ avatar mới (vd sau khi upload skin) sang nút Auth/dropdown
+  // chuyển tài khoản.
+  refreshAuthHeader();
 };
 
 // Khởi động

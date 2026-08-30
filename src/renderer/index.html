@@ -4,10 +4,12 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link
-      rel="stylesheet"
-      href="node_modules/@fortawesome/fontawesome-free/css/all.min.css"
-    />
+    <!-- ĐÃ BỎ: <link href="node_modules/@fortawesome/fontawesome-free/css/all.min.css">
+         Lý do: tham chiếu thẳng vào node_modules qua thẻ <link> trong HTML khiến Vite
+         không đảm bảo copy đúng các file webfont (.woff2/.woff/.ttf) mà all.min.css cần
+         khi build/đóng gói bằng electron-builder (asar) -> icon bị mất dù class fas/fab
+         vẫn đúng. Đã chuyển sang import qua JS trong src/app.js, để Vite xử lý như 1
+         CSS asset bình thường (tự bundle + copy webfont kèm đường dẫn hash chính xác). -->
     <link rel="icon" type="image/x-icon" href="./assets/icon.ico" />
     <link href="./css/styles.css" rel="stylesheet" />
     <!-- <link href="./src/style.css" rel="stylesheet"> -->
@@ -21,7 +23,7 @@
           <div class="auth-header-row">
             <button id="auth-btn">
               <i id="auth-icon" class="fas fa-user"></i>
-              <span>Đăng nhập</span>
+              <div>Đăng nhập</div>
             </button>
             <button
               id="account-switch-btn"
@@ -33,6 +35,8 @@
           </div>
           <div id="account-menu"></div>
         </div>
+
+        <div class="sidebar-nav"></div>
 
         <nav class="nav">
           <button onclick="showPage('home')" class="nav-btn active">
@@ -70,15 +74,27 @@
       </div>
     </div>
 
-    <!-- Thanh tiến trình -->
+    <!-- Huy hiệu tiến trình dạng vòng tròn (trước đây là thanh ngang full-width
+         ở đáy màn hình, hay đè lên nút "Lưu" của trang Cài đặt vì nó fixed
+         full-width bất kể trang nào đang mở). Giờ chỉ còn 1 khối tròn gọn ở
+         góc dưới-phải nên không còn che nút bấm nào của trang bên dưới. -->
     <div id="progress-container">
-      <div class="progress-header">
-        <span id="progress-label">Đang chuẩn bị...</span>
-        <span id="progress-percent">0%</span>
+      <div class="progress-ring-wrap">
+        <svg class="progress-ring-svg" viewBox="0 0 64 64">
+          <circle class="progress-ring-track" cx="32" cy="32" r="27"></circle>
+          <circle
+            id="progress-fill"
+            class="progress-ring-bar"
+            cx="32"
+            cy="32"
+            r="27"
+          ></circle>
+        </svg>
+        <span id="progress-percent" class="progress-ring-percent">0%</span>
       </div>
-      <div class="progress-bar">
-        <div id="progress-fill" style="width: 0%"></div>
-      </div>
+      <span id="progress-label" class="progress-label-tip"
+        >Đang chuẩn bị...</span
+      >
     </div>
 
     <!-- Thông báo cập nhật -->
@@ -104,6 +120,37 @@
           ></div>
         </div>
         <div class="update-banner-actions" id="update-banner-actions"></div>
+      </div>
+    </div>
+
+    <!-- Dialog UI dùng chung (thay alert()/confirm()) -->
+    <div id="app-dialog-modal">
+      <div class="modal-box app-dialog-box">
+        <div class="app-dialog-body">
+          <div id="app-dialog-icon" class="app-dialog-icon">
+            <i id="app-dialog-icon-i" class="fas fa-circle-exclamation"></i>
+          </div>
+          <div class="app-dialog-text">
+            <div id="app-dialog-title" class="app-dialog-title"></div>
+            <p id="app-dialog-message" class="app-dialog-message"></p>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button
+            id="app-dialog-cancel-btn"
+            onclick="window.closeAppDialog(false)"
+            class="btn-cancel"
+          >
+            Huỷ
+          </button>
+          <button
+            id="app-dialog-confirm-btn"
+            onclick="window.closeAppDialog(true)"
+            class="btn-dialog-confirm"
+          >
+            OK
+          </button>
+        </div>
       </div>
     </div>
 

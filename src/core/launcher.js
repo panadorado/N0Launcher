@@ -4,30 +4,31 @@ const fs = require("fs");
 const path = require("path");
 const { Version } = require("@xmcl/core");
 const { loadConfig, saveConfig } = require("./config");
-const {
-  findProfile,
-  getProfileGameDir,
-  ensureProfileDir,
-} = require("./profiles");
+const { findProfile, ensureProfileDir } = require("./profiles");
 const { installProfile, isCancelRequested } = require("./installer");
 const { recommendRamMB } = require("./ram");
 const {
   ensureJavaRuntime,
   guessJavaComponent,
   getInstalledJavaMajorVersion,
+  resolveAbsoluteJavaPath,
 } = require("./javaManager");
-const { evaluatesForCurrentOs, buildForgeModulePathArgs } = require("./helper"); // Để helper.js được load, patch Handler, nhưng không cần import gì
+const { buildForgeModulePathArgs } = require("./helper"); // Để helper.js được load, patch Handler, nhưng không cần import gì
+const authLibInject = require("../services/authLibInject");
+
+const { t, currentLocale } = require("../i18n");
+const LAUNCHER_LABEL = [
+  t("launcher.labelDownloading", currentLocale()),
+  t("launcher.labelExtracting", currentLocale()),
+  t("launcher.labelGameRunning", currentLocale()),
+  t("launcher.labelGameStopped", currentLocale()),
+  t("launcher.labelJavaIncompatible", currentLocale()),
+  t("launcher.labelLaunching", currentLocale()),
+  t("launcher.labelLaunchGame", currentLocale()),
+];
 
 let lastDebugMessage = "";
 const launcher = new Client();
-
-// URL xác thực ely.by — dùng làm tham số cho authlib-injector (xem
-// ensureAuthlibInjector/buildAuthlibInjectorArg bên dưới).
-const AUTHLIB_INJECTOR_API =
-  "https://api.github.com/repos/yushijinhun/authlib-injector/releases/latest";
-const ELYBY_AUTH_SERVER = "https://authserver.ely.by";
-const ELYBY_SYST_SERVER = "http://skinsystem.ely.by";
-const INJECTOR_JAR_NAME = "authlib-injector.jar";
 
 const MODDED_JVM_COMPAT_ARGS = [
   "--add-opens",
@@ -116,66 +117,6 @@ function estimateMaxCompatibleJavaMajor(mcVersion, loader = null) {
   return null;
 }
 
-async function getAuthlibInjectorDownloadUrl() {
-  const res = await fetch(AUTHLIB_INJECTOR_API, {
-    headers: { "User-Agent": "Minecraft-Launcher" },
-    signal: AbortSignal.timeout(15_000), // 15 giây — tránh treo vô hạn nếu mạng lỗi
-  });
-
-  if (!res.ok) throw new Error("Không thể lấy thông tin release mới nhất");
-
-  const data = await res.json();
-
-  // Lấy asset JAR
-  const asset = data.assets.find((a) => a.name.endsWith(".jar"));
-
-  if (!asset) throw new Error("Không tìm thấy file JAR trong release");
-
-  return {
-    version: data.tag_name, // ví dụ: v1.2.8
-    downloadUrl: asset.browser_download_url,
-    fileName: asset.name,
-  };
-}
-
-async function ensureAuthlibInjector(gameDir) {
-  const jarPath = path.join(gameDir, INJECTOR_JAR_NAME);
-
-  await fs.promises.mkdir(gameDir, { recursive: true });
-
-  // Kiểm tra đã có file chưa
-  if (await fileExists(jarPath)) return jarPath;
-
-  // "Đang lấy thông tin authlib-injector mới nhất..."
-
-  const { downloadUrl, version, fileName } =
-    await getAuthlibInjectorDownloadUrl();
-
-  // `Tìm thấy phiên bản ${version}, đang tải ${fileName}...`
-  const res = await fetch(downloadUrl, {
-    signal: AbortSignal.timeout(60_000), // 60 giây
-  });
-
-  if (!res.ok) throw new Error(`Tải thất bại: ${res.status}`);
-
-  const buffer = Buffer.from(await res.arrayBuffer());
-
-  await fs.promises.writeFile(jarPath, buffer);
-
-  console.log(`✅ Đã tải authlib-injector ${version} thành công`);
-  return jarPath;
-}
-
-// Helper nhỏ
-async function fileExists(path) {
-  try {
-    await fs.promises.access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function getMclcHandlerClass() {
   const cacheKey = Object.keys(require.cache).find((key) => {
     const normalized = key.replace(/\\/g, "/");
@@ -237,7 +178,7 @@ if (Handler) {
         ) {
           this.client.emit(
             "debug",
-            `[N0] Assets '${assetId}' đã được xác thực đầy đủ ở lần chơi trước (${actualCount}/${expectedCount} file) — bỏ qua so khớp SHA1 từng file, chỉ so sánh số lượng.`,
+            `[N0] Assets '${assetId}' were fully validated during the previous session (${actualCount}/${expectedCount} files) — skipping per-file SHA1 matching, comparing counts only.`,
           );
           this.client.emit("progress", {
             type: "assets",
@@ -248,7 +189,7 @@ if (Handler) {
         }
         this.client.emit(
           "debug",
-          `[N0] Số lượng asset không khớp (${actualCount}/${expectedCount}) — xác thực lại đầy đủ.`,
+          `[N0] Asset count mismatch (${actualCount}/${expectedCount}) — full re-validation required.`,
         );
       } catch (e) {
         console.log(e?.message);
@@ -273,7 +214,7 @@ if (Handler) {
   };
 } else {
   console.warn(
-    "[N0] Không tìm thấy Handler nội bộ của minecraft-launcher-core trong require.cache — bỏ qua patch tối ưu xác thực asset (không ảnh hưởng chức năng chính).",
+    "[N0] Internal handler for minecraft-launcher-core not found in require.cache — skipping asset authentication optimization patch (does not affect core functionality).",
   );
 }
 
@@ -298,7 +239,7 @@ function attachProgressListeners(onProgress) {
     onProgress({
       phase: "downloading",
       percent,
-      label: `Đang tải xuống (${e.type || "dữ liệu"})... ${current}/${total}`,
+      label: `${LAUNCHER_LABEL[0]} (${e.type || "data"})... ${current}/${total}`,
     });
   });
 
@@ -310,21 +251,106 @@ function attachProgressListeners(onProgress) {
     onProgress({
       phase: "extracting",
       percent,
-      label: `Đang giải nén (${e.type || "tệp"})... ${task}/${total}`,
+      label: `${LAUNCHER_LABEL[1]} (${e.type || "file"})... ${task}/${total}`,
     });
   });
 
   launcher.on("data", (data) => {
     console.log("[Minecraft]", data);
-    onProgress({ phase: "running", label: "Trò chơi đang chạy..." });
+    onProgress({ phase: "running", label: LAUNCHER_LABEL[2] });
   });
 
   // Game đã đóng — log kèm mã thoát để phân biệt đóng bình thường (code 0)
   // với crash (code khác 0, hoặc null nếu bị kill).
   launcher.on("close", (code) => {
     console.log(`[MCLC]: Minecraft đã thoát với mã: ${code}`);
-    onProgress({ phase: "closed", code, label: "Đã đóng trò chơi." });
+    onProgress({ phase: "closed", code, label: LAUNCHER_LABEL[3] });
   });
+}
+
+// Quyết định đường dẫn Java dùng để cài đặt (hậu xử lý Forge/NeoForge) hoặc
+// khởi chạy game — dùng chung 1 nguồn logic cho cả 2 thời điểm gọi (trước
+// installProfile với số liệu ước lượng, và sau installProfile với số liệu
+// chính xác từ resolvedVersion) để tránh lệch pha giữa 2 bước.
+// LUÔN trả về 1 đường dẫn Java hợp lệ hoặc ném lỗi rõ ràng — không bao giờ
+// trả về falsy, để tránh MCLC/@xmcl/installer tự fallback về chuỗi "java"
+// trần rồi ném "spawn java ENOENT" khó hiểu khi PATH của tiến trình app
+// không thấy java (rất hay gặp trên Linux khi chạy từ icon desktop).
+async function resolveOrDownloadJava({
+  requiredJavaMajor,
+  maxCompatibleJavaMajor,
+  requiredJavaComponent,
+  loader,
+  config,
+  onProgress,
+  gameVersionLabel,
+}) {
+  let javaPathForLaunch = config.javaPath || undefined;
+
+  if (requiredJavaMajor) {
+    const javaPathToCheck = config.javaPath || "java";
+    const installedJavaMajor =
+      await getInstalledJavaMajorVersion(javaPathToCheck);
+
+    const tooOld =
+      !installedJavaMajor || installedJavaMajor < requiredJavaMajor;
+
+    let tooNew =
+      installedJavaMajor &&
+      maxCompatibleJavaMajor != null &&
+      installedJavaMajor > maxCompatibleJavaMajor;
+
+    // Với Forge cũ bắt buộc đúng version (không cao hơn)
+    if (loader !== "vanilla" && maxCompatibleJavaMajor != null) {
+      tooNew = installedJavaMajor !== maxCompatibleJavaMajor;
+    }
+
+    if (tooOld || tooNew) {
+      if (config.javaPath) {
+        throw new Error(
+          tooNew
+            ? `Java at "${config.javaPath}" is incompatible: Minecraft version "${gameVersionLabel}" uses LaunchWrapper and runs ONLY with Java ${maxCompatibleJavaMajor}; it does not work with the currently selected Java ${installedJavaMajor} (this will cause a ClassCastException at startup). Please change the Java path to Java ${maxCompatibleJavaMajor}, or clear the field to let the launcher automatically download the appropriate Java version.`
+            : `Java at "${config.javaPath}" is incompatible: Minecraft version "${gameVersionLabel}" requires Java ${requiredJavaMajor} or higher. Please update the Java path in Settings, or clear the field to let the launcher automatically download the appropriate Java version.`,
+        );
+      }
+
+      const component =
+        requiredJavaComponent || guessJavaComponent(requiredJavaMajor);
+      onProgress({
+        phase: "installing",
+        percent: 0,
+        label: `${LAUNCHER_LABEL[4]} ${requiredJavaMajor}...`,
+      });
+      // Truyền requiredJavaMajor để ensureJavaRuntime tự phát hiện trường hợp
+      // component NÀY đã cài trước đó nhưng là bản Java cũ không đủ yêu cầu
+      // (vd Mojang cập nhật nội dung "java-runtime-delta" sang Java mới hơn
+      // theo thời gian) — thay vì cứ dùng mãi bản cũ rồi báo lỗi launch.
+      javaPathForLaunch = await ensureJavaRuntime(
+        component,
+        onProgress,
+        requiredJavaMajor,
+      );
+    } else if (!config.javaPath) {
+      // Java hệ thống được coi là tương thích (tooOld=false, tooNew=false),
+      // NHƯNG javaPathToCheck ở trên chỉ là chuỗi "java" trần — việc
+      // getInstalledJavaMajorVersion() kiểm tra thành công không đảm bảo
+      // MCLC/@xmcl/installer (spawn() trực tiếp, không qua shell) sẽ resolve
+      // đúng PATH đó lúc chạy thật (xem ghi chú resolveAbsoluteJavaPath).
+      // Chốt lại thành đường dẫn tuyệt đối ngay từ đây để không phụ thuộc
+      // PATH nữa.
+      javaPathForLaunch = await resolveAbsoluteJavaPath(javaPathToCheck);
+    }
+  }
+
+  // Lưới an toàn cuối cùng: TUYỆT ĐỐI không để javaPathForLaunch rỗng lọt
+  // xuống MCLC/@xmcl/installer.
+  if (!javaPathForLaunch) {
+    throw new Error(
+      "Unable to determine the Java path for launching. Please go to Settings and manually specify the Java path, or try again to let the launcher download Java automatically.",
+    );
+  }
+
+  return javaPathForLaunch;
 }
 
 /**
@@ -338,7 +364,7 @@ async function launchGame(account, profileId, onProgress = () => {}) {
 
   if (!profile)
     throw new Error(
-      "Không tìm thấy cấu hình đã chọn. Vui lòng chọn lại phiên bản.",
+      "The selected configuration was not found. Please select the version again.",
     );
 
   const gameDir = ensureProfileDir(config, profile);
@@ -346,10 +372,38 @@ async function launchGame(account, profileId, onProgress = () => {}) {
   onProgress({
     phase: "preparing",
     percent: 0,
-    label: "Đang chuẩn bị khởi chạy...",
+    label: LAUNCHER_LABEL[5],
   });
 
-  const versionId = await installProfile(profile, gameDir, onProgress);
+  // Resolve Java SỚM, trước cả khi cài đặt — vì bước hậu xử lý của Forge/
+  // NeoForge (processor jar: binpatcher, SpecialSource...) chạy NGAY TRONG
+  // LÚC installProfile() (installForgeTask/installNeoForgedTask), không
+  // phải lúc khởi chạy. Nếu không truyền java ở đây, @xmcl/installer cũng
+  // fallback về chuỗi "java" trần y hệt MCLC → "spawn java ENOENT" giữa
+  // bước tải Forge, TRƯỚC CẢ đoạn resolve javaPathForLaunch bên dưới (đoạn
+  // đó sẽ không bao giờ chạy tới vì installProfile() đã ném lỗi trước).
+  // Dùng estimateRequiredJavaMajor(profile.gameVersion) vì lúc này version
+  // chưa được cài, không thể Version.parse() để lấy javaVersion chính xác.
+  const earlyRequiredJavaMajor = estimateRequiredJavaMajor(profile.gameVersion);
+  const earlyMaxCompatibleJavaMajor = estimateMaxCompatibleJavaMajor(
+    profile.gameVersion,
+    profile.loader,
+  );
+  const earlyJavaPath = await resolveOrDownloadJava({
+    requiredJavaMajor: earlyRequiredJavaMajor,
+    maxCompatibleJavaMajor: earlyMaxCompatibleJavaMajor,
+    requiredJavaComponent: null,
+    loader: profile.loader,
+    config,
+    onProgress,
+  });
+
+  const versionId = await installProfile(
+    profile,
+    gameDir,
+    onProgress,
+    earlyJavaPath,
+  );
 
   if (profile.installedVersionId !== versionId) {
     profile.installedVersionId = versionId;
@@ -380,53 +434,15 @@ async function launchGame(account, profileId, onProgress = () => {}) {
     loader,
   );
 
-  let javaPathForLaunch = config.javaPath || undefined;
-
-  if (requiredJavaMajor) {
-    const javaPathToCheck = config.javaPath || "java";
-    const installedJavaMajor =
-      await getInstalledJavaMajorVersion(javaPathToCheck);
-
-    const tooOld =
-      !installedJavaMajor || installedJavaMajor < requiredJavaMajor;
-
-    let tooNew =
-      installedJavaMajor &&
-      maxCompatibleJavaMajor != null &&
-      installedJavaMajor > maxCompatibleJavaMajor;
-
-    // Với Forge cũ bắt buộc đúng version (không cao hơn)
-    if (loader !== "vanilla" && maxCompatibleJavaMajor != null) {
-      tooNew = installedJavaMajor !== maxCompatibleJavaMajor;
-    }
-
-    if (tooOld || tooNew) {
-      if (config.javaPath) {
-        throw new Error(
-          tooNew
-            ? `Java tại "${config.javaPath}" không tương thích: phiên bản Minecraft "${profile.gameVersion}" dùng LaunchWrapper, CHỈ chạy được với đúng Java ${maxCompatibleJavaMajor}, không chạy được với Java ${installedJavaMajor} đang trỏ tới (sẽ báo lỗi ClassCastException khi khởi động). Vui lòng đổi đường dẫn Java sang bản Java ${maxCompatibleJavaMajor}, hoặc xoá trắng ô đó để launcher tự tải Java phù hợp.`
-            : `Java tại "${config.javaPath}" không tương thích: phiên bản Minecraft "${profile.gameVersion}" yêu cầu Java ${requiredJavaMajor} trở lên. Vui lòng sửa lại đường dẫn Java trong Cài đặt, hoặc xoá trắng ô đó để launcher tự động tải Java phù hợp.`,
-        );
-      }
-
-      const component =
-        requiredJavaComponent || guessJavaComponent(requiredJavaMajor);
-      onProgress({
-        phase: "installing",
-        percent: 0,
-        label: `Java hệ thống không tương thích, đang tải Java ${requiredJavaMajor}...`,
-      });
-      // Truyền requiredJavaMajor để ensureJavaRuntime tự phát hiện trường hợp
-      // component NÀY đã cài trước đó nhưng là bản Java cũ không đủ yêu cầu
-      // (vd Mojang cập nhật nội dung "java-runtime-delta" sang Java mới hơn
-      // theo thời gian) — thay vì cứ dùng mãi bản cũ rồi báo lỗi launch.
-      javaPathForLaunch = await ensureJavaRuntime(
-        component,
-        onProgress,
-        requiredJavaMajor,
-      );
-    }
-  }
+  const javaPathForLaunch = await resolveOrDownloadJava({
+    requiredJavaMajor,
+    maxCompatibleJavaMajor,
+    requiredJavaComponent,
+    loader,
+    config,
+    onProgress,
+    gameVersionLabel: profile.gameVersion,
+  });
 
   const versionTypeForLaunch =
     profile.loader === "vanilla"
@@ -444,7 +460,7 @@ async function launchGame(account, profileId, onProgress = () => {}) {
     // customArgs.push(`-DlibraryDirectory=${path.join(gameDir, "libraries")}`);
 
     if (resolvedVersion) {
-      // SỬA Ở ĐÂY: dùng spread thay vì template string
+      // dùng spread thay vì template string
       customArgs.push(...buildForgeModulePathArgs(resolvedVersion, gameDir));
     }
   }
@@ -452,24 +468,23 @@ async function launchGame(account, profileId, onProgress = () => {}) {
   if (account?.meta?.type === "elyby") {
     try {
       const userDataDir = app.getPath("userData");
-      const injectorPath = await ensureAuthlibInjector(userDataDir);
+      const injectorPath = await authLibInject.downloadFile(userDataDir);
 
       customArgs.push(
-        `-javaagent:${injectorPath}=${ELYBY_AUTH_SERVER}`,
-        `-Dauthlibinjector.yggdrasil.authserver=${ELYBY_AUTH_SERVER}`,
-        `-Dauthlibinjector.yggdrasil.api=${ELYBY_AUTH_SERVER}`,
-        `-Dauthlibinjector.skin.host=${ELYBY_SYST_SERVER}`,
+        `-javaagent:${injectorPath}=ely.by`,
+        `-Dauthlibinjector.mojangNamespace=enabled`,
+        `-Dauthlibinjector.noLogFile`,
         `-Dminecraft.accessToken=${account?.access_token}`,
         `-Dminecraft.uuid=${account?.uuid?.replace(/-/g, "")}`,
         `-Dminecraft.username=${account?.name}`,
       );
     } catch (e) {
       console.error(
-        "[launcher] Không thể chuẩn bị authlib-injector cho ely.by:",
+        "[launcher] Unable to prepare authlib-injector for ely.by:",
         e.message,
       );
       throw new Error(
-        `Không thể chuẩn bị xác thực ely.by (authlib-injector): ${e.message}. Vui lòng kiểm tra kết nối mạng rồi thử lại.`,
+        `Unable to set up ely.by authentication (authlib-injector): ${e.message}. Please check your network connection and try again.`,
       );
     }
   }
@@ -505,24 +520,24 @@ async function launchGame(account, profileId, onProgress = () => {}) {
   lastDebugMessage = "";
 
   if (isCancelRequested()) {
-    throw new Error("Đã dừng tải theo yêu cầu.");
+    throw new Error("Download stopped as requested.");
   }
 
-  console.log(
-    `🚀 Đang khởi động game (${profile.name} — ${profile.loader}) tại: ${gameDir}`,
-  );
+  // console.log(
+  //   `🚀 Đang khởi động game (${profile.name} — ${profile.loader}) tại: ${gameDir}`,
+  // );
 
   const gameProcess = await launcher.launch(opts);
 
   if (!gameProcess) {
     throw new Error(
       lastDebugMessage
-        ? `Không thể khởi chạy game: ${lastDebugMessage}`
-        : "Không thể khởi chạy game. Vui lòng kiểm tra đã cài Java (JDK) phù hợp với phiên bản Minecraft này, và xem log console để biết chi tiết.",
+        ? `Unable to launch the game: ${lastDebugMessage}`
+        : "Unable to launch the game. Please ensure you have installed the Java (JDK) version compatible with this Minecraft version, and check the console log for details.",
     );
   }
 
-  onProgress({ phase: "launched", percent: 100, label: "Khởi chạy trò chơi!" });
+  onProgress({ phase: "launched", percent: 100, label: LAUNCHER_LABEL[6] });
 }
 
 module.exports = {

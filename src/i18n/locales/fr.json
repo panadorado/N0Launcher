@@ -1,0 +1,35 @@
+{
+  "auth.loginRequire": "Non connecté.",
+  "auth.msaLoginFailed": "Échec de la connexion Microsoft. Veuillez réessayer.",
+  "auth.msaLoginCancel": "Connexion au compte Microsoft annulée.",
+  "auth.masLoginSessionExpired": "La session de connexion Microsoft a expiré, veuillez vous reconnecter.",
+  "auth.msaNoProfile": "Impossible de récupérer un profil Minecraft pour ce compte. Il se peut qu'il ne possède pas encore Minecraft Java Edition, ou que le compte doive encore être migré/créer un personnage.",
+  "auth.offlineInvalidUsername": "Le nom ne peut contenir que des lettres, des chiffres et des underscores (3-16 caractères).",
+  "auth.elybyMissingCredentials": "Veuillez saisir à la fois votre nom d'utilisateur et votre mot de passe ely.by.",
+  "auth.elybyNetworkError": "Impossible de se connecter à ely.by. Vérifiez votre réseau et réessayez.",
+  "auth.elybyInvalidCredentials": "Votre nom d'utilisateur ou mot de passe ely.by est incorrect.",
+  "auth.elybyLoginFailed": "Échec de la connexion ely.by. Vérifiez votre compte/mot de passe.",
+  "auth.elybyNoProfile": "Ce compte ely.by n'a pas encore de personnage Minecraft lié.",
+  "auth.errorGetSkin": "Impossible de récupérer les informations du skin",
+
+  "process.labelAlready": "Déjà installé, étape de réinstallation ignorée.",
+  "process.labelPreparing": "Préparation de l'installation...",
+  "process.labelOriginalMinecraft": "Chargement de Minecraft original",
+  "process.labelLoadingForge": "Chargement de Forge",
+  "process.labelConfigFabric": "Configuration de Fabric...",
+  "process.labelFinshConfigFabric": "La configuration Fabric a été mise en place.",
+  "process.labelDependencyLibraries": "Chargement des bibliothèques de dépendances",
+  "process.labelDownloadCanceled": "Téléchargement arrêté comme demandé.",
+  "process.labelInstallationComplete": "Installation terminée !",
+
+  "java.labelDownloading": "Téléchargement de Java",
+  "java.labelFinish": "Téléchargement de Java terminé",
+
+  "launcher.labelDownloading": "Téléchargement",
+  "launcher.labelExtracting": "Extraction",
+  "launcher.labelGameRunning": "Le jeu est en cours d'exécution...",
+  "launcher.labelGameStopped": "Jeu fermé.",
+  "launcher.labelJavaIncompatible": "Java système incompatible ; téléchargement de Java",
+  "launcher.labelLaunching": "Préparation au lancement...",
+  "launcher.labelLaunchGame": "Lancer le jeu !"
+}

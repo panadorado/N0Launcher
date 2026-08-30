@@ -194,7 +194,8 @@ function buildForgeModulePathArgs(resolvedVersion, gameDir) {
           result[ignoreListIdx].slice("-DignoreList=".length).split(","),
         );
         for (const name of jarBaseNames) existing.add(name);
-        result[ignoreListIdx] = `-DignoreList=${Array.from(existing).join(",")}`;
+        result[ignoreListIdx] =
+          `-DignoreList=${Array.from(existing).join(",")}`;
       }
     }
   }

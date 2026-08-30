@@ -18,7 +18,7 @@ export function renderProfileRow(p) {
       : `${p.gameVersion}-${p.loader}-${p.loaderVersion}`;
   const modifiedBadge =
     p.loader !== "vanilla"
-      ? `<i class="fas fa-triangle-exclamation text-yellow-500 text-xs" title="Cấu hình đã sửa đổi (có mod)"></i>`
+      ? `<i class="fas fa-triangle-exclamation text-yellow-500 text-xs" title="${t("versions.modifiedTitle")}"></i>`
       : "";
 
   return `

@@ -7,16 +7,13 @@
 [![Downloads](https://img.shields.io/github/downloads/panadorado/N0Launcher/total?style=for-the-badge)](https://github.com/panadorado/N0Launcher/releases)
 [![License](https://img.shields.io/github/license/panadorado/N0Launcher?style=for-the-badge)](LICENSE)
 
-> **N0Launcher** – Minecraft Launcher cá nhân tối giản, hiện đại dành cho người chơi Việt Nam.  
-> Hỗ trợ đăng nhập **Microsoft · Ely.by · Offline**, quản lý mods & resource packs ngay trong app.
-
 ---
 
 ## ✨ Tính năng nổi bật của N0Launcher
 
 - 🎮 **Hỗ trợ đầy đủ modloader**: Vanilla, **Forge**, **NeoForge**, **Fabric**
 - 🔐 Đăng nhập Microsoft (device code – an toàn), Ely.by và Offline
-- 🌐 Giao diện **đa ngôn ngữ** (Tiếng Việt / English)
+- 🌐 Giao diện **đa ngôn ngữ**
 - 🧩 Quản lý mods dễ dàng (bật/tắt bằng công tắc, mở thư mục mods)
 - 🎨 Hỗ trợ Resource Packs
 - 💾 Điều chỉnh RAM tự động đề xuất theo phiên bản
@@ -42,8 +39,8 @@
 
 ## 🖼️ Giao diện N0Launcher
 
-| Đăng nhập | Giao diện chính | Quản lý Mods |
-|-----------|------------------|--------------|
+| Đăng nhập                                                                                        | Giao diện chính                                                                                 | Quản lý Mods                                                                                    |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | ![Login](https://github.com/panadorado/n0launcher-blog/blob/main/assets%2Fslider%2Fslider-1.png) | ![Main](https://github.com/panadorado/n0launcher-blog/blob/main/assets%2Fslider%2Fslider-2.png) | ![Mods](https://github.com/panadorado/n0launcher-blog/blob/main/assets%2Fslider%2Fslider-3.png) |
 
 ---
@@ -69,31 +66,22 @@ npm run build
 
 ## 📦 Công nghệ sử dụng
 
-| Package              | Mục đích                     |
-|----------------------|------------------------------|
-| Electron             | Desktop app                  |
-| Node.js + Vite       | Core & build                 |
-| @xmcl/core           | Minecraft core               |
-| @xmcl/installer      | Cài đặt phiên bản & modloader|
-| @xmcl/mod-parser     | Đọc thông tin mods           |
-| @xmcl/resourcepack   | Resource packs               |
-| msmc / prismarine-auth | Đăng nhập Microsoft        |
-| undici               | HTTP client nhanh            |
-
----
-
-## 🌟 Tại sao chọn N0Launcher?
-
-- **Nhẹ & nhanh** – không nặng như các launcher lớn
-- **Giao diện tiếng Việt hoàn toàn** – dễ dùng cho người Việt
-- **Mã nguồn mở** – minh bạch, không telemetry
-- **Phát triển liên tục** bởi cá nhân đam mê Minecraft
+| Package                | Mục đích                      |
+| ---------------------- | ----------------------------- |
+| Electron               | Desktop app                   |
+| Node.js + Vite         | Core & build                  |
+| @xmcl/core             | Minecraft core                |
+| @xmcl/installer        | Cài đặt phiên bản & modloader |
+| @xmcl/mod-parser       | Đọc thông tin mods            |
+| @xmcl/resourcepack     | Resource packs                |
+| msmc / prismarine-auth | Đăng nhập Microsoft           |
+| undici                 | HTTP client nhanh             |
 
 ---
 
 ## 📌 Liên kết hữu ích
 
-- 🌐 Website: [n0launcher.meely.com.vn](https://n0launcher.meely.com.vn) 
+- 🌐 Website: [n0launcher.meely.com.vn](https://n0launcher.meely.com.vn)
 - 📦 [Tất cả phiên bản Releases](https://github.com/panadorado/N0Launcher/releases)
 - 🐛 [Báo lỗi / Góp ý](https://github.com/panadorado/N0Launcher/issues)
 - ⭐ Star repo nếu bạn thấy hữu ích!
@@ -103,8 +91,3 @@ npm run build
 ## ⚠️ Lưu ý
 
 N0Launcher được phát triển bởi **một cá nhân**, vẫn đang trong quá trình hoàn thiện. Một số tính năng còn hạn chế so với Prism Launcher / XMCL / MultiMC. Rất mong nhận được góp ý từ cộng đồng!
-
----
-
-**N0Launcher** – Minecraft Launcher tối giản dành cho người chơi Việt Nam.  
-Made with ❤️ by [panadorado](https://github.com/panadorado)

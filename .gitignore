@@ -2,8 +2,11 @@ node_modules
 dist
 release
 yarn.lock
-.claude
+package-lock.json
+
 publish.bat
 GH_TOKEN.env
-build.bat
 scripts/obfuscate.js
+build.bat
+build_win.bat
+publish.sh

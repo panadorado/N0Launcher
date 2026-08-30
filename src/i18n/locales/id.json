@@ -1,0 +1,35 @@
+{
+  "auth.loginRequire": "Belum masuk.",
+  "auth.msaLoginFailed": "Gagal masuk Microsoft. Silakan coba lagi.",
+  "auth.msaLoginCancel": "Masuk akun Microsoft dibatalkan.",
+  "auth.masLoginSessionExpired": "Sesi masuk Microsoft telah kedaluwarsa, silakan masuk lagi.",
+  "auth.msaNoProfile": "Tidak dapat mengambil profil Minecraft untuk akun ini. Mungkin belum memiliki Minecraft Java Edition, atau akun masih perlu dimigrasikan/membuat karakter.",
+  "auth.offlineInvalidUsername": "Nama hanya boleh berisi huruf, angka, dan garis bawah (3-16 karakter).",
+  "auth.elybyMissingCredentials": "Harap masukkan nama pengguna dan kata sandi ely.by.",
+  "auth.elybyNetworkError": "Tidak dapat terhubung ke ely.by. Periksa jaringan Anda dan coba lagi.",
+  "auth.elybyInvalidCredentials": "Nama pengguna atau kata sandi ely.by salah.",
+  "auth.elybyLoginFailed": "Gagal masuk ely.by. Periksa akun/kata sandi Anda.",
+  "auth.elybyNoProfile": "Akun ely.by ini belum memiliki karakter Minecraft yang terhubung.",
+  "auth.errorGetSkin": "Tidak dapat mengambil informasi skin",
+
+  "process.labelAlready": "Sudah terpasang, lewati langkah instalasi ulang.",
+  "process.labelPreparing": "Mempersiapkan instalasi...",
+  "process.labelOriginalMinecraft": "Memuat Minecraft asli",
+  "process.labelLoadingForge": "Memuat Forge",
+  "process.labelConfigFabric": "Mengonfigurasi Fabric...",
+  "process.labelFinshConfigFabric": "Konfigurasi Fabric telah selesai.",
+  "process.labelDependencyLibraries": "Memuat pustaka dependensi",
+  "process.labelDownloadCanceled": "Unduhan dihentikan sesuai permintaan.",
+  "process.labelInstallationComplete": "Instalasi selesai!",
+
+  "java.labelDownloading": "Mengunduh Java",
+  "java.labelFinish": "Unduhan Java selesai",
+
+  "launcher.labelDownloading": "Mengunduh",
+  "launcher.labelExtracting": "Mengekstrak",
+  "launcher.labelGameRunning": "Game sedang berjalan...",
+  "launcher.labelGameStopped": "Game ditutup.",
+  "launcher.labelJavaIncompatible": "Java sistem tidak kompatibel; mengunduh Java",
+  "launcher.labelLaunching": "Mempersiapkan peluncuran...",
+  "launcher.labelLaunchGame": "Luncurkan game!"
+}

@@ -1,0 +1,35 @@
+{
+  "auth.loginRequire": "Вы не вошли в аккаунт.",
+  "auth.msaLoginFailed": "Не удалось войти через Microsoft. Попробуйте ещё раз.",
+  "auth.msaLoginCancel": "Вход в аккаунт Microsoft отменён.",
+  "auth.masLoginSessionExpired": "Сессия входа Microsoft истекла, пожалуйста, войдите снова.",
+  "auth.msaNoProfile": "Не удалось получить профиль Minecraft для этого аккаунта. Возможно, у него ещё нет Minecraft Java Edition, или аккаунт нужно мигрировать/создать персонажа.",
+  "auth.offlineInvalidUsername": "Имя может содержать только буквы, цифры и подчёркивания (3-16 символов).",
+  "auth.elybyMissingCredentials": "Введите имя пользователя и пароль ely.by.",
+  "auth.elybyNetworkError": "Не удалось подключиться к ely.by. Проверьте сеть и попробуйте снова.",
+  "auth.elybyInvalidCredentials": "Неверное имя пользователя или пароль ely.by.",
+  "auth.elybyLoginFailed": "Не удалось войти в ely.by. Проверьте аккаунт/пароль.",
+  "auth.elybyNoProfile": "У этого аккаунта ely.by ещё нет привязанного персонажа Minecraft.",
+  "auth.errorGetSkin": "Не удалось получить информацию о скине",
+
+  "process.labelAlready": "Уже установлено, шаг переустановки пропущен.",
+  "process.labelPreparing": "Подготовка к установке...",
+  "process.labelOriginalMinecraft": "Загрузка оригинального Minecraft",
+  "process.labelLoadingForge": "Загрузка Forge",
+  "process.labelConfigFabric": "Настройка Fabric...",
+  "process.labelFinshConfigFabric": "Конфигурация Fabric завершена.",
+  "process.labelDependencyLibraries": "Загрузка библиотек зависимостей",
+  "process.labelDownloadCanceled": "Загрузка остановлена по запросу.",
+  "process.labelInstallationComplete": "Установка завершена!",
+
+  "java.labelDownloading": "Загрузка Java",
+  "java.labelFinish": "Загрузка Java завершена",
+
+  "launcher.labelDownloading": "Загрузка",
+  "launcher.labelExtracting": "Распаковка",
+  "launcher.labelGameRunning": "Игра запущена...",
+  "launcher.labelGameStopped": "Игра закрыта.",
+  "launcher.labelJavaIncompatible": "Системная Java несовместима; загружается Java",
+  "launcher.labelLaunching": "Подготовка к запуску...",
+  "launcher.labelLaunchGame": "Запустить игру!"
+}

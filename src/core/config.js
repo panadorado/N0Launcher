@@ -82,7 +82,7 @@ function loadConfig() {
       return migrateAccounts(migrateLegacyVersion(merged));
     }
   } catch (e) {
-    console.error("Lỗi đọc config:", e);
+    console.error("Error reading configuration:", e);
   }
   return migrateAccounts(migrateLegacyVersion({ ...defaultConfig }));
 }
@@ -93,9 +93,8 @@ function saveConfig(config) {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
     fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
-    console.log("Đã lưu config");
   } catch (e) {
-    console.error("Lỗi lưu config:", e);
+    console.error("Error saving configuration:", e);
   }
 }
 

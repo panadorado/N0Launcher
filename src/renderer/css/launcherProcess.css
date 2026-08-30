@@ -1,32 +1,24 @@
-/* ===== Progress bar (đã có phần lớn từ trước) ===== */
-#progress-container {
-  display: none;
-  /* ... các style khác giữ nguyên ... */
-}
-
-#progress-container.show {
-  display: block;
-}
+/* Khung #progress-container (display/vị trí/kích thước) đã chuyển hẳn sang
+   dạng huy hiệu tròn, định nghĩa đầy đủ trong styles.css — không lặp lại
+   ở đây để tránh 2 rule display khác nhau (flex vs block) đè nhau. */
 
 /* ===== Nút Play / Dừng tải ===== */
-/* #play-main-btn {
-  /* style cơ bản đã có */
-/* } */
-
 #play-main-btn.mode-cancel {
-  background-color: #dc2626; /* red-600 */
+  background: linear-gradient(135deg, #f87171, #dc2626);
+  color: #ffffff;
 }
 
 #play-main-btn.mode-cancel:hover {
-  background-color: #ef4444; /* red-500 */
+  filter: brightness(1.08);
 }
 
 #play-main-btn.mode-normal {
-  background-color: #16a34a; /* green-600 */
+  background: var(--mc-emerald-gradient);
+  /* color: #04170c; */
 }
 
 #play-main-btn.mode-normal:hover {
-  background-color: #22c55e; /* green-500 */
+  filter: brightness(1.06);
 }
 
 /* ===== Nút Auth (Sidebar) ===== */
@@ -37,14 +29,14 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   color: #d4d4d8;
   font-weight: 500;
   font-size: 1rem;
   background: transparent;
   border: none;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all var(--dur-fast) ease;
 }
 
 #auth-btn:active {
@@ -56,25 +48,25 @@
 }
 
 #auth-btn:focus-visible {
-  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.6);
+  box-shadow: 0 0 0 2px var(--mc-emerald-glow);
 }
 
-/* Trạng thái Đăng nhập (xanh) */
+/* Trạng thái Đăng nhập (emerald) */
 #auth-btn.mode-login:hover {
-  background-color: rgba(22, 163, 74, 0.9);
-  color: white;
+  background: var(--mc-emerald-gradient);
+  color: #04170c;
 }
 
 #auth-btn.mode-login:focus-visible {
-  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.6);
+  box-shadow: 0 0 0 2px var(--mc-emerald-glow);
 }
 
 /* Trạng thái Đăng xuất (đỏ) */
 #auth-btn.mode-logout:hover {
-  background-color: rgba(220, 38, 38, 0.9);
+  background-color: transparent;
   color: white;
 }
 
 #auth-btn.mode-logout:focus-visible {
-  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.6);
+  box-shadow: 0 0 0 2px var(--mc-red-glow);
 }

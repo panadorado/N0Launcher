@@ -1,0 +1,35 @@
+{
+  "auth.loginRequire": "Não está logado.",
+  "auth.msaLoginFailed": "Falha no login da Microsoft. Tente novamente.",
+  "auth.msaLoginCancel": "Login da conta Microsoft cancelado.",
+  "auth.masLoginSessionExpired": "A sessão de login da Microsoft expirou, faça login novamente.",
+  "auth.msaNoProfile": "Não foi possível obter um perfil do Minecraft para esta conta. Pode não possuir o Minecraft Java Edition ainda, ou a conta ainda precisa ser migrada/criar um personagem.",
+  "auth.offlineInvalidUsername": "O nome só pode conter letras, dígitos e sublinhados (3-16 caracteres).",
+  "auth.elybyMissingCredentials": "Digite tanto o nome de usuário quanto a senha do ely.by.",
+  "auth.elybyNetworkError": "Não foi possível conectar ao ely.by. Verifique sua rede e tente novamente.",
+  "auth.elybyInvalidCredentials": "Seu nome de usuário ou senha do ely.by está incorreto.",
+  "auth.elybyLoginFailed": "Falha no login do ely.by. Verifique sua conta/senha.",
+  "auth.elybyNoProfile": "Esta conta ely.by ainda não tem um personagem do Minecraft vinculado.",
+  "auth.errorGetSkin": "Não foi possível obter as informações da skin",
+
+  "process.labelAlready": "Já instalado, pulando a etapa de reinstalação.",
+  "process.labelPreparing": "Preparando a instalação...",
+  "process.labelOriginalMinecraft": "Carregando Minecraft original",
+  "process.labelLoadingForge": "Carregando Forge",
+  "process.labelConfigFabric": "Configurando Fabric...",
+  "process.labelFinshConfigFabric": "A configuração do Fabric foi concluída.",
+  "process.labelDependencyLibraries": "Carregando bibliotecas de dependências",
+  "process.labelDownloadCanceled": "Download interrompido conforme solicitado.",
+  "process.labelInstallationComplete": "Instalação concluída!",
+
+  "java.labelDownloading": "Baixando Java",
+  "java.labelFinish": "Download do Java concluído",
+
+  "launcher.labelDownloading": "Baixando",
+  "launcher.labelExtracting": "Extraindo",
+  "launcher.labelGameRunning": "O jogo está em execução...",
+  "launcher.labelGameStopped": "Jogo fechado.",
+  "launcher.labelJavaIncompatible": "Java do sistema incompatível; baixando Java",
+  "launcher.labelLaunching": "Preparando para iniciar...",
+  "launcher.labelLaunchGame": "Iniciar jogo!"
+}

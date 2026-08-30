@@ -1,0 +1,35 @@
+{
+  "auth.loginRequire": "尚未登录。",
+  "auth.msaLoginFailed": "Microsoft 登录失败，请重试。",
+  "auth.msaLoginCancel": "已取消 Microsoft 账户登录。",
+  "auth.masLoginSessionExpired": "Microsoft 登录会话已过期，请重新登录。",
+  "auth.msaNoProfile": "无法获取此账户的 Minecraft 档案。可能尚未拥有 Minecraft Java 版，或账户仍需迁移/创建角色。",
+  "auth.offlineInvalidUsername": "名称只能包含字母、数字和下划线（3-16 个字符）。",
+  "auth.elybyMissingCredentials": "请同时输入 ely.by 用户名和密码。",
+  "auth.elybyNetworkError": "无法连接到 ely.by，请检查网络后重试。",
+  "auth.elybyInvalidCredentials": "ely.by 用户名或密码不正确。",
+  "auth.elybyLoginFailed": "ely.by 登录失败，请检查账户/密码。",
+  "auth.elybyNoProfile": "此 ely.by 账户尚未关联 Minecraft 角色。",
+  "auth.errorGetSkin": "无法获取皮肤信息",
+
+  "process.labelAlready": "已安装，跳过重新安装步骤。",
+  "process.labelPreparing": "正在准备安装...",
+  "process.labelOriginalMinecraft": "正在加载原版 Minecraft",
+  "process.labelLoadingForge": "正在加载 Forge",
+  "process.labelConfigFabric": "正在配置 Fabric...",
+  "process.labelFinshConfigFabric": "Fabric 配置已完成。",
+  "process.labelDependencyLibraries": "正在加载依赖库",
+  "process.labelDownloadCanceled": "已按要求停止下载。",
+  "process.labelInstallationComplete": "安装完成！",
+
+  "java.labelDownloading": "正在下载 Java",
+  "java.labelFinish": "Java 下载完成",
+
+  "launcher.labelDownloading": "正在下载",
+  "launcher.labelExtracting": "正在解压",
+  "launcher.labelGameRunning": "游戏正在运行...",
+  "launcher.labelGameStopped": "游戏已关闭。",
+  "launcher.labelJavaIncompatible": "系统 Java 不兼容；正在下载 Java",
+  "launcher.labelLaunching": "正在准备启动...",
+  "launcher.labelLaunchGame": "启动游戏！"
+}

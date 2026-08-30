@@ -7,6 +7,7 @@ const srcArrCopy = [
   { src: "src/controller", dest: "dist/controller" },
   { src: "src/utils", dest: "dist/utils" },
   { src: "src/i18n", dest: "dist/i18n" },
+  { src: "src/services", dest: "dist/services" },
   {
     src: "src/renderer/assets/N0Launcher.png",
     dest: "dist/assets/N0Launcher.png",
@@ -14,6 +15,14 @@ const srcArrCopy = [
   {
     src: "src/renderer/assets/N0Launcher.ico",
     dest: "dist/assets/N0Launcher.ico",
+  },
+  {
+    src: "src/renderer/assets/N0Launcher.png",
+    dest: "dist/assets/icon.png",
+  },
+  {
+    src: "src/renderer/assets/N0Launcher.ico",
+    dest: "dist/assets/icon.ico",
   },
 ];
 

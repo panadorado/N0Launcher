@@ -1,0 +1,226 @@
+/* =====================================================================
+   THEME.CSS — "Emerald Forge"
+   -----------------------------------------------------------------------
+   File design-tokens dùng chung cho toàn bộ launcher. Lấy cảm hứng từ
+   bảng màu Minecraft: ngọc lục bảo (emerald) làm màu chủ đạo, vàng đuốc
+   (torch gold) làm điểm nhấn phụ, kim cương (diamond) cho trạng thái
+   info/rare. Mọi file CSS khác nên dùng các biến (var(--mc-...)) thay vì
+   hardcode mã hex để đồng bộ và dễ đổi theme sau này.
+   ===================================================================== */
+
+:root {
+  /* ---- Nền / bề mặt (obsidian, tối, hơi ngả xanh lục để hợp tông emerald) ---- */
+  --mc-void: #05070a;
+  --mc-bg-1: #101418; /* nền panel chính (sidebar, modal) */
+  --mc-bg-2: #171c20; /* nền surface con (card, input) */
+  --mc-bg-3: #1f262b; /* surface nổi / hover */
+  --mc-glass: rgba(16, 20, 24, 0.62);
+  --mc-glass-strong: rgba(10, 13, 16, 0.88);
+  --mc-glass-soft: rgba(23, 28, 32, 0.45);
+
+  /* ---- Viền ---- */
+  --mc-border: rgba(255, 255, 255, 0.08);
+  --mc-border-strong: rgba(255, 255, 255, 0.16);
+  --mc-border-emerald: rgba(52, 211, 153, 0.4);
+
+  /* ---- Chữ ---- */
+  --mc-text: #f3f6f4;
+  --mc-text-muted: #a8b3ad;
+  --mc-text-faint: #6d7973;
+
+  /* ---- Emerald (màu chủ đạo — thay cho xanh lá phẳng cũ) ---- */
+  --mc-emerald-50: #e9fdf3;
+  --mc-emerald-300: #6ee7a8;
+  --mc-emerald-400: #34d399;
+  --mc-emerald-500: #1fae62;
+  --mc-emerald-600: #148a4d;
+  --mc-emerald-700: #0f6b3c;
+  --mc-emerald-glow: rgba(52, 211, 153, 0.38);
+  --mc-emerald-gradient: linear-gradient(
+    135deg,
+    #5eead4 0%,
+    #22c55e 45%,
+    #0f6b3c 100%
+  );
+  --mc-emerald-gradient-soft: linear-gradient(
+    135deg,
+    rgba(94, 234, 212, 0.16),
+    rgba(34, 197, 94, 0.08)
+  );
+
+  /* ---- Torch gold (điểm nhấn phụ — nút quan trọng / hover / XP bar) ---- */
+  --mc-gold-300: #ffe08a;
+  --mc-gold-400: #f5c14b;
+  --mc-gold-500: #e0a423;
+  --mc-gold-glow: rgba(245, 193, 75, 0.4);
+  --mc-gold-gradient: linear-gradient(135deg, #ffe08a 0%, #e0a423 100%);
+
+  /* ---- Diamond (info / rare) ---- */
+  --mc-diamond-300: #a9f4ec;
+  --mc-diamond-400: #5eead4;
+  --mc-diamond-glow: rgba(94, 234, 212, 0.35);
+
+  /* ---- Redstone (danger) ---- */
+  --mc-red-400: #f87171;
+  --mc-red-500: #e2413c;
+  --mc-red-glow: rgba(239, 68, 68, 0.35);
+
+  /* ---- Bo góc ---- */
+  --radius-sml: 5px;
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --radius-pill: 999px;
+
+  /* ---- Easing / thời gian ---- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 0.15s;
+  --dur-med: 0.25s;
+  --dur-slow: 0.5s;
+
+  /* ---- Đổ bóng ---- */
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.52);
+  --shadow-emerald: 0 10px 32px -6px var(--mc-emerald-glow);
+  --shadow-gold: 0 10px 32px -6px var(--mc-gold-glow);
+}
+
+/* =====================================================================
+   Keyframes dùng chung
+   ===================================================================== */
+
+/* Ánh sáng lướt qua (dùng cho hero banner, nút CTA khi hover) */
+@keyframes mc-shine-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-15deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-15deg);
+  }
+}
+
+/* Sọc chéo chạy trên thanh XP (progress bar) */
+@keyframes mc-xp-stripes {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 42px 0;
+  }
+}
+
+/* Nhấp nháy hào quang nhẹ quanh phần tử đang hoạt động */
+@keyframes mc-pulse-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--mc-emerald-glow);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(52, 211, 153, 0);
+  }
+}
+
+/* Trôi nhẹ lên xuống — dùng cho icon/badge trang trí */
+@keyframes mc-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* Fade + trượt lên khi 1 khối nội dung xuất hiện */
+@keyframes mc-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =====================================================================
+   Utility class dùng chung
+   ===================================================================== */
+
+/* Panel kính mờ chuẩn — dùng làm nền cho card/sidebar/modal */
+.mc-glass {
+  background-color: var(--mc-glass);
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  border: 1px solid var(--mc-border);
+}
+
+/* Vệt sáng mỏng ở mép trên cùng của panel — như ánh viền enchant */
+.mc-top-sheen {
+  position: relative;
+}
+.mc-top-sheen::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 1.25rem;
+  right: 1.25rem;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgba(110, 231, 168, 0.55),
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* Nút bấm dạng "khối" 3D nhẹ kiểu Minecraft: viền sáng phía trên, tối phía
+   dưới, mô phỏng bevel của các nút GUI cổ điển nhưng tinh chỉnh mượt hơn
+   cho cảm giác hiện đại. Kết hợp với gradient nền theo từng nút. */
+.mc-bevel-btn {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+    var(--shadow-sm);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-med) var(--ease-out),
+    filter var(--dur-med) var(--ease-out);
+}
+
+.mc-bevel-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(
+    115deg,
+    transparent,
+    rgba(255, 255, 255, 0.28),
+    transparent
+  );
+  pointer-events: none;
+}
+
+.mc-bevel-btn:hover::after {
+  animation: mc-shine-sweep 0.9s var(--ease-out);
+}
+
+.mc-bevel-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.mc-bevel-btn:active {
+  transform: translateY(0) scale(0.97);
+  filter: brightness(0.96);
+}

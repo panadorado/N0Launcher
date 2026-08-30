@@ -59,7 +59,7 @@ function renderMsaDeviceModal() {
           <p class="msa-device-desc">${t('msa.modal.desc')}</p>
           <div class="msa-device-code-row">
             <span id="msa-device-code">------</span>
-            <button onclick="window.copyMsaCode()" title="Sao chép mã" class="btn-msa-copy">
+            <button onclick="window.copyMsaCode()" title="${t('msa.modal.copyCode')}" class="btn-msa-copy">
               <i class="fas fa-copy"></i>
             </button>
           </div>

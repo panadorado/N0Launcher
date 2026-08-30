@@ -1,10 +1,35 @@
 {
+  "auth.loginRequire": "Chưa đăng nhập.",
   "auth.msaLoginFailed": "Đăng nhập Microsoft thất bại. Vui lòng thử lại.",
+  "auth.masLoginSessionExpired": "Phiên đăng nhập Microsoft đã hết hạn, vui lòng đăng nhập lại.",
+  "auth.msaLoginCancel": "Đã hủy đăng nhập tài khoản Microssoft.",
   "auth.msaNoProfile": "Không lấy được hồ sơ Minecraft cho tài khoản này. Tài khoản có thể chưa sở hữu Minecraft Java Edition, hoặc chưa migrate/tạo nhân vật.",
   "auth.offlineInvalidUsername": "Tên chỉ gồm chữ, số, dấu gạch dưới (3-16 ký tự).",
   "auth.elybyMissingCredentials": "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu ely.by.",
   "auth.elybyNetworkError": "Không thể kết nối tới ely.by. Vui lòng kiểm tra mạng và thử lại.",
   "auth.elybyInvalidCredentials": "Tên đăng nhập hoặc mật khẩu ely.by không đúng.",
   "auth.elybyLoginFailed": "Đăng nhập ely.by thất bại. Vui lòng kiểm tra lại tài khoản/mật khẩu.",
-  "auth.elybyNoProfile": "Tài khoản ely.by này chưa có nhân vật Minecraft nào được liên kết."
+  "auth.elybyNoProfile": "Tài khoản ely.by này chưa có nhân vật Minecraft nào được liên kết.",
+  "auth.errorGetSkin": "Không lấy được thông tin skin",
+
+  "process.labelAlready": "Đã cài đặt, bỏ qua bước cài đặt lại.",
+  "process.labelPreparing": "Đang chuẩn bị cài đặt...",
+  "process.labelOriginalMinecraft": "Đang tải Minecraft gốc",
+  "process.labelLoadingForge": "Đang tải Forge",
+  "process.labelConfigFabric": "Đang cấu hình Fabric...",
+  "process.labelFinshConfigFabric": "Đã hoàn tất cấu hình Fabric.",
+  "process.labelDependencyLibraries": "Đang tải các thư viện phụ thuộc",
+  "process.labelDownloadCanceled": "Quá trình tải xuống đã dừng theo yêu cầu.",
+  "process.labelInstallationComplete": "Hoàn tất cài đặt!",
+
+  "java.labelDownloading": "Đang tải java",
+  "java.labelFinish": "Đã tải xong Java",
+
+  "launcher.labelDownloading": "Đang tải xuống",
+  "launcher.labelExtracting": "Đang giải nén",
+  "launcher.labelGameRunning": "Trò chơi đang chạy...",
+  "launcher.labelGameStopped": "Đã đóng trà chơi.",
+  "launcher.labelJavaIncompatible": "Java hệ thống không tương thích, đang tải Java",
+  "launcher.labelLaunching": "Đang chuẩn bị khởi chạy...",
+  "launcher.labelLaunchGame": "Khởi chạy trò chơi!"
 }

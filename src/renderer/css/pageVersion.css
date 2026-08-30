@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem; /* p-6 */
+  padding: 1.5rem;
 }
 
 .versions-container {
@@ -19,33 +19,30 @@
 
 /* Header */
 .versions-header {
-  /* text-align: center; */
-  margin-bottom: 2.5rem; /* mb-10 */
+  margin-bottom: 2.5rem;
 }
 
 .versions-title {
-  font-size: 2rem; /* text-4xl */
+  font-size: 2rem;
   font-weight: 800;
-  letter-spacing: -0.025em; /* tracking-tight */
+  letter-spacing: -0.025em;
   margin-bottom: 0.5rem;
   color: #ffffff;
 }
 
 .versions-underline {
-  height: 0.1rem; /* h-1 */
-  width: 15rem; /* w-20 */
-  /* background: linear-gradient(to right, #3b82f6, #a855f7, #10b981);*/
-  background-color: #e5e7eb;
-  border-radius: 9999px;
-  /* margin-left: auto;
-  margin-right: auto; */
+  height: 3px;
+  width: 6rem;
+  background: var(--mc-emerald-gradient);
+  border-radius: var(--radius-pill);
   margin-bottom: 0.25rem;
+  box-shadow: 0 0 12px var(--mc-emerald-glow);
 }
 
 .versions-subtitle {
-  color: #a1a1aa; /* text-zinc-400 */
+  color: var(--mc-text-muted);
   margin-top: 1rem;
-  font-size: 1.125rem; /* text-lg */
+  font-size: 1.125rem;
 }
 
 /* Toolbar */
@@ -55,11 +52,11 @@
   align-items: flex-end;
   gap: 1rem;
   margin-bottom: 1.5rem;
-  /* -----------*/
   padding: 1.25rem;
-  border-radius: 0.4rem;
-  border: 1px solid rgba(63, 63, 70, 0.5);
-  background-color: rgba(39, 39, 42, 0.4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--mc-border);
+  background: var(--mc-glass);
+  backdrop-filter: blur(10px);
 }
 
 .versions-field {
@@ -73,7 +70,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #a1a1aa; /* text-zinc-400 */
+  color: var(--mc-text-faint);
   margin-bottom: 0.5rem;
 }
 
@@ -87,34 +84,36 @@
   left: 1rem;
   top: 50%;
   transform: translateY(-50%);
-  color: #71717a;
+  color: var(--mc-text-faint);
   font-size: 0.875rem;
 }
 
 #profile-search {
   width: 100%;
-  background-color: #18181b;
-  border: 1px solid rgba(34, 197, 94, 0.7);
-  border-radius: 0.4rem;
+  background-color: var(--mc-bg-2);
+  border: 1px solid var(--mc-border-emerald);
+  border-radius: var(--radius-md);
   padding: 0.75rem 1rem 0.75rem 2.5rem;
   font-size: 0.875rem;
   color: white;
   outline: none;
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
 
 #profile-search::placeholder {
-  color: #71717a;
+  color: var(--mc-text-faint);
 }
 
 #profile-search:focus {
-  border-color: #4ade80;
+  border-color: var(--mc-emerald-400);
+  box-shadow: 0 0 0 3px var(--mc-emerald-glow);
 }
 
 /* Sort select */
 #profile-sort {
-  background-color: #18181b;
-  border: 1px solid #3f3f46;
-  border-radius: 0.4rem;
+  background-color: var(--mc-bg-2);
+  border: 1px solid var(--mc-border-strong);
+  border-radius: var(--radius-md);
   padding: 0.75rem 1rem;
   font-size: 0.875rem;
   color: white;
@@ -126,9 +125,9 @@
   display: flex;
   align-items: center;
   gap: 1rem;
-  background-color: #18181b;
-  border: 1px solid #3f3f46;
-  border-radius: 0.4rem;
+  background-color: var(--mc-bg-2);
+  border: 1px solid var(--mc-border-strong);
+  border-radius: var(--radius-md);
   padding: 0.75rem 1rem;
 }
 
@@ -142,7 +141,7 @@
 }
 
 .versions-filter-label input {
-  accent-color: #22c55e;
+  accent-color: var(--mc-emerald-400);
   width: 1rem;
   height: 1rem;
 }
@@ -150,62 +149,89 @@
 /* Divider */
 .versions-divider {
   border: none;
-  border-top: 1px solid #27272a;
+  border-top: 1px solid var(--mc-border);
   margin-bottom: 1.5rem;
 }
 
 /* Nút tạo mới */
 .btn-new-profile {
   margin-bottom: 1rem;
-  padding: 0.625rem 1.25rem;
-  border: 1px solid #3f3f46;
-  border-radius: 0.4rem;
+  padding: 0.65rem 1.25rem;
+  border: 1px solid var(--mc-border-strong);
+  border-radius: var(--radius-md);
   font-size: 0.875rem;
   font-weight: 600;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: transparent;
+  background: var(--mc-glass);
   color: inherit;
   cursor: pointer;
-  transition:
-    border-color 0.2s,
-    color 0.2s;
-  background-color: rgba(39, 39, 42, 0.4);
+  transition: border-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-fast) ease;
 }
 
 .btn-new-profile:hover {
-  border-color: #22c55e;
-  color: #4ade80;
+  border-color: var(--mc-border-emerald);
+  color: var(--mc-emerald-300);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 
 /* Danh sách profiles */
 #profiles-list {
   display: flex;
   flex-direction: column;
-  /* border-top: 1px solid #27272a; */
+  gap: 0.5rem;
 }
 
 #profiles-list > * + * {
-  border-top: 1px solid rgba(39, 39, 42, 0.8);
+  border-top: none;
 }
 
 .profiles-loading {
-  color: #71717a;
+  color: var(--mc-text-faint);
   font-size: 0.875rem;
   padding: 1.5rem 0;
 }
 
 /* ===== Profile Row ===== */
 .profile-row {
+  position: relative; /* để z-index bên dưới có tác dụng */
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 1.5rem;
-  margin: 0.2rem 0;
-  border: 1px solid rgba(63, 63, 70, 0.5);
-  border-radius: 0.4rem;
-  background-color: rgba(39, 39, 42, 0.4);
+  padding: 1rem 1.25rem;
+  margin: 0;
+  border: 1px solid var(--mc-border);
+  border-radius: var(--radius-lg);
+  background: var(--mc-glass);
+  backdrop-filter: blur(8px);
+  transition: border-color var(--dur-fast) ease, transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+/* LỖI CŨ: mỗi .profile-row có backdrop-filter -> tự tạo 1 "stacking
+   context" riêng (giống hệt filter/transform). Vì vậy khi menu "..." của
+   1 hàng mở ra, z-index:10 của nó chỉ có tác dụng SO VỚI các phần tử bên
+   trong CHÍNH hàng đó, không thể vẽ đè lên hàng liền kề phía dưới (hàng
+   đó cũng là 1 stacking context riêng, luôn vẽ sau -> che mất phần dropdown
+   tràn xuống, gây cảm giác menu bị "chìm"/vỡ hình như ảnh chụp màn hình).
+   FIX: khi hàng nào đang có dropdown mở (.profile-menu-dropdown.show bên
+   trong nó), nâng hẳn z-index của CHÍNH HÀNG ĐÓ lên cao hơn các hàng khác,
+   để toàn bộ hàng (và dropdown bên trong) vẽ đè lên được các hàng sau. */
+.profile-row:has(.profile-menu-dropdown.show) {
+  z-index: 30;
+}
+
+/* Fallback cho Electron/Chromium chưa hỗ trợ :has() — app.js tự gắn class
+   này khi mở dropdown (xem window.toggleProfileMenu). */
+.profile-row.menu-open {
+  z-index: 30;
+}
+
+.profile-row:hover {
+  border-color: var(--mc-border-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 
 .profile-row-left {
@@ -219,7 +245,7 @@
   width: 2.75rem;
   height: 2.75rem;
   flex-shrink: 0;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-md);
   border: 1px solid;
   display: flex;
   align-items: center;
@@ -243,7 +269,7 @@
 
 .profile-version {
   font-size: 0.75rem;
-  color: #71717a;
+  color: var(--mc-text-faint);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -257,19 +283,20 @@
 }
 
 .btn-play-profile {
-  padding: 0.5rem 1.5rem;
-  background-color: #16a34a;
-  border-radius: 0.5rem;
+  padding: 0.55rem 1.5rem;
+  background: var(--mc-emerald-gradient);
+  border-radius: var(--radius-md);
   font-size: 0.875rem;
   font-weight: 700;
   border: none;
-  color: white;
+  color: #04170c;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: filter var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
 
 .btn-play-profile:hover {
-  background-color: #22c55e;
+  filter: brightness(1.06);
+  box-shadow: var(--shadow-emerald);
 }
 
 .btn-icon {
@@ -278,16 +305,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #3f3f46;
-  border-radius: 0.5rem;
+  border: 1px solid var(--mc-border-strong);
+  border-radius: var(--radius-md);
   color: #d4d4d8;
   background: transparent;
   cursor: pointer;
-  transition: border-color 0.2s;
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
 }
 
 .btn-icon:hover {
-  border-color: #71717a;
+  border-color: var(--mc-border-emerald);
+  background-color: var(--mc-bg-2);
 }
 
 /* Dropdown menu */
@@ -299,18 +327,19 @@
   display: none;
   position: absolute;
   right: 0;
-  margin-top: 0.25rem;
+  margin-top: 0.4rem;
   width: 11rem;
-  background-color: #18181b;
-  border: 1px solid #3f3f46;
-  border-radius: 0.5rem;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  background-color: var(--mc-bg-1);
+  border: 1px solid var(--mc-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
   z-index: 10;
   overflow: hidden;
 }
 
 .profile-menu-dropdown.show {
   display: block;
+  animation: mc-fade-up var(--dur-fast) var(--ease-out);
 }
 
 .profile-menu-item {
@@ -318,18 +347,18 @@
   text-align: left;
   padding: 0.625rem 1rem;
   font-size: 0.875rem;
-  color: #f87171;
+  color: var(--mc-red-400);
   background: transparent;
   border: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  transition: background-color 0.2s;
+  transition: background-color var(--dur-fast) ease;
 }
 
 .profile-menu-item:hover {
-  background-color: rgba(239, 68, 68, 0.1);
+  background-color: rgba(239, 68, 68, 0.12);
 }
 
 /* Empty state */
@@ -340,22 +369,23 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  color: #71717a;
+  color: var(--mc-text-faint);
   gap: 0.75rem;
 }
 
 .versions-empty .title {
   font-weight: 600;
-  color: #a1a1aa;
+  color: var(--mc-text-muted);
 }
 
 .versions-empty .desc {
   font-size: 0.875rem;
 }
 
-/* Loader icon colors */
+/* Loader icon colors — giữ nguyên phân loại theo loader, chỉ tinh chỉnh
+   để hài hoà với bảng màu Emerald Forge. */
 .loader-vanilla {
-  color: #4ade80;
+  color: var(--mc-emerald-300);
   background-color: rgba(34, 197, 94, 0.1);
   border-color: rgba(34, 197, 94, 0.3);
 }
@@ -385,7 +415,7 @@
 }
 
 #new-profile-modal.show {
-  display: flex; /* hoặc block tùy layout modal của bạn */
+  display: flex;
 }
 
 #new-profile-error {
@@ -393,21 +423,19 @@
 }
 
 #new-profile-error.show {
-  display: flex; /* hoặc block */
+  display: flex;
 }
 
 /* Tab buttons */
 .profile-tab-btn {
-  color: #a1a1aa; /* text-zinc-400 */
+  color: var(--mc-text-muted);
   border-bottom: 2px solid transparent;
-  transition:
-    color 0.2s,
-    border-color 0.2s;
+  transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease;
 }
 
 .profile-tab-btn.active {
-  color: #ffffff; /* text-white */
-  border-bottom-color: #22c55e; /* border-green-500 */
+  color: #ffffff;
+  border-bottom-color: var(--mc-emerald-400);
 }
 
 /* Loader panels */
@@ -417,4 +445,39 @@
 
 .loader-panel.show {
   display: block;
+}
+
+/* ===== Responsive — màn hình nhỏ (mốc 1024x869) ===== */
+@media (max-width: 1100px), (max-height: 900px) {
+  .versions-page {
+    min-height: auto;
+    padding: 1rem;
+  }
+
+  .versions-header {
+    margin-bottom: 1.5rem;
+  }
+
+  .versions-title {
+    font-size: 1.6rem;
+  }
+
+  .versions-toolbar {
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .profile-row {
+    padding: 0.75rem 1rem;
+  }
+
+  .profile-icon {
+    width: 2.35rem;
+    height: 2.35rem;
+  }
+
+  .btn-play-profile {
+    padding: 0.45rem 1.1rem;
+    font-size: 0.8rem;
+  }
 }

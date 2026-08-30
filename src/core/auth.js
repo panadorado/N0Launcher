@@ -1,16 +1,11 @@
+const { app } = require("electron");
 const { Auth, lexicon } = require("msmc");
 const { Authflow, Titles } = require("prismarine-auth");
-const { getApiElyBy } = require("./service");
-const { app } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
-const { loadConfig } = require("./config");
-const i18n = require("../i18n");
-
-function currentLocale() {
-  return loadConfig().locale || "vi";
-}
+const apiElyBy = require("../services/apiElyBy");
+const { t, currentLocale } = require("../i18n");
 
 // Thư mục cache token của prismarine-auth — cho phép giữ đăng nhập giữa các
 // lần mở launcher (refresh token còn hạn thì không cần hiện lại mã nữa),
@@ -18,6 +13,25 @@ function currentLocale() {
 // hết hạn).
 const MSA_CACHE_DIR = path.join(app.getPath("userData"), "msa-cache");
 const MSA_CACHE_KEY = "n0launcher";
+const MSA_AUTHERROR = [
+  t("auth.msaSessionExpired", currentLocale()), // msa session expire
+  t("auth.msaLoginFailed", currentLocale()), // msa failed login
+  t("auth.msaNoProfile", currentLocale()), // msa no profile
+  t("auth.msaLoginCancel", currentLocale()),
+];
+const ELYBY_AUTHERROR = [
+  t("auth.elybyNetworkError", currentLocale()), // elyby connect network error
+  t("auth.elybySessionExpired", currentLocale()), // elyby session expire
+  t("auth.elybyNoProfile", currentLocale()), // elyby no profile
+  t("auth.elybyMissingCredentials", currentLocale()),
+  t("auth.elybyInvalidCredentials", currentLocale()),
+  t("auth.elybyNetworkError", currentLocale()),
+  t("auth.elybyLoginFailed", currentLocale()),
+];
+
+const OFF_ACCERROR = [
+  t("auth.offlineInvalidUsername", currentLocale()), // Invalid UserID
+];
 
 function offlineUuidFor(username) {
   const hash = crypto
@@ -47,6 +61,7 @@ function jsonData(token, secret, uuid, name, type) {
       };
 }
 
+// Phương thức đăng nhập msa bằng user - password
 async function loginWithMicrosoftAccount() {
   const authManager = new Auth("select_account");
   return await authManager
@@ -57,6 +72,11 @@ async function loginWithMicrosoftAccount() {
       autoHideMenuBar: true,
       title: "Đăng nhập Microsoft",
       icon: path.join(__dirname, "../assets/N0Launcher.png"),
+      webPreferences: {
+        partition: "persist:n0launcher-msa",
+        nodeIntegration: false,
+        contextIsolation: true,
+      },
     })
     .then(async (xboxManager) => {
       const result = await xboxManager.getMinecraft();
@@ -71,7 +91,7 @@ async function loginWithMicrosoftAccount() {
     .catch((err) => {
       const wrapped = lexicon.wrapError(err);
       if (wrapped.name === "error.gui.closed") {
-        wrapped.message = "Người dùng đã hủy đăng nhập!";
+        wrapped.message = MSA_AUTHERROR[3];
         throw new Error(wrapped.message);
       } else {
         console.error(
@@ -84,29 +104,8 @@ async function loginWithMicrosoftAccount() {
     });
 }
 
-// Đăng nhập Microsoft bằng luồng "device code": KHÔNG mở cửa sổ nhúng nào để
-// nhập mật khẩu — launcher chỉ nhận 1 mã ngắn (onDeviceCode) và người dùng
-// tự mở trình duyệt hệ thống (microsoft.com/link) để xác thực. Mật khẩu/phiên
-// đăng nhập Microsoft không bao giờ đi qua code của launcher, khác hẳn cách
-// nhúng webview cũ (msmc) — đây chính là lý do đổi thư viện.
-//
-// LƯU Ý QUAN TRỌNG: `flow: 'msal'` (dùng authTitle làm client ID Azure AD
-// thật) chỉ hợp lệ cho đăng nhập bằng mật khẩu trực tiếp (xem ví dụ chính
-// thức examples/mcpc/password.js của prismarine-auth) — dùng nó cho device
-// code sẽ bị Microsoft trả lỗi "invalid_grant" ngay lập tức. Device code cho
-// Minecraft Java phải dùng `flow: 'live'` kèm `Titles.MinecraftNintendoSwitch`
-// + `deviceType: 'Nintendo'`, đúng như ví dụ chính thức
-// examples/mcpc/deviceCode.js — đã kiểm chứng lại từ log lỗi thực tế.
-//
-// LƯU Ý QUAN TRỌNG #2: `flow: 'live'` dùng LiveTokenManager (không phải
-// MsaTokenManager của MSAL) — response trả về cho callback là JSON thô của
-// live.com, dùng snake_case (`user_code`, `verification_uri`, `device_code`,
-// `expires_in`), KHÁC với response camelCase của MSAL (`userCode`,
-// `verificationUri`...). Phải tự chuẩn hoá về camelCase ở đây trước khi gửi
-// cho renderer, nếu không renderer đọc `deviceCode.userCode` sẽ luôn ra
-// undefined và modal không bao giờ hiện được mã (đã xảy ra thật khi đổi flow).
-async function loginWithMicrosoftAuthentication(onDeviceCode) {
-  const authflow = new Authflow(
+function authFlowMSA(onDeviceCode) {
+  return new Authflow(
     MSA_CACHE_KEY,
     MSA_CACHE_DIR,
     {
@@ -126,26 +125,46 @@ async function loginWithMicrosoftAuthentication(onDeviceCode) {
       });
     },
   );
+}
+
+async function refreshMicrosoftToken() {
+  let needsReauth = false;
+  const authflow = authFlowMSA(() => (needsReauth = true));
 
   let result;
   try {
     result = await authflow.getMinecraftJavaToken({ fetchProfile: true });
   } catch (err) {
-    console.error(
-      "[auth:loginWithMicrosoftAuthentication] Login failed:",
-      err?.message || err,
-    );
-    throw new Error(
-      err?.message || i18n.t("auth.msaLoginFailed", currentLocale()),
-    );
+    if (needsReauth) throw new Error(MSA_AUTHERROR[0]);
+    throw new Error(err?.message || MSA_AUTHERROR[1]);
   }
 
-  if (!result?.profile?.id || !result?.profile?.name) {
-    // fetchProfile thất bại (bị nuốt lỗi bên trong prismarine-auth) thường vì
-    // tài khoản Microsoft này chưa sở hữu Minecraft Java Edition hoặc chưa
-    // từng tạo nhân vật (migrate tài khoản Mojang cũ).
-    throw new Error(i18n.t("auth.msaNoProfile", currentLocale()));
+  if (needsReauth) throw new Error(MSA_AUTHERROR[0]);
+
+  if (!result?.profile?.id || !result?.profile?.name)
+    throw new Error(MSA_AUTHERROR[2]);
+
+  return jsonData(
+    result.token,
+    "",
+    result.profile.id,
+    result.profile.name,
+    "msa",
+  );
+}
+
+async function loginWithMicrosoftAuthentication(onDeviceCode) {
+  const authflow = authFlowMSA(onDeviceCode);
+
+  let result;
+  try {
+    result = await authflow.getMinecraftJavaToken({ fetchProfile: true });
+  } catch (err) {
+    throw new Error(err?.message || MSA_AUTHERROR[1]);
   }
+
+  if (!result?.profile?.id || !result?.profile?.name)
+    throw new Error(MSA_AUTHERROR[2]);
 
   return jsonData(
     result.token,
@@ -167,8 +186,7 @@ function logoutMicrosoft() {
     fs.rmSync(MSA_CACHE_DIR, { recursive: true, force: true });
   } catch (e) {
     console.error(
-      "[auth:logoutMicrosoft] Không thể xoá cache đăng nhập:",
-      e?.message,
+      `[auth:logoutMicrosoft] Unable to clear login cache: ${e?.message}`,
     );
   }
 }
@@ -177,51 +195,45 @@ function loginOffline(username = "Player") {
   username = String(username || "").trim();
   // Kiểm tra lại ở main process (không chỉ dựa vào validate phía renderer) —
   // renderer có thể bị bypass, nên IPC handler tự nó phải an toàn.
-  if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) {
-    throw new Error(i18n.t("auth.offlineInvalidUsername", currentLocale()));
-  }
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) throw new Error(OFF_ACCERROR[0]);
 
   return jsonData("offline", "", offlineUuidFor(username), username, "mojang");
 }
 
-async function loginWithElyBy(login, password) {
-  if (!login || !password) {
-    throw new Error(i18n.t("auth.elybyMissingCredentials", currentLocale()));
+// Kiểm tra access token ely.by còn dùng được không — trả true/false, không
+// throw, để gọi nhanh trước khi launch mà khỏi try/catch.
+async function isElyByTokenValid(accessToken, clientToken) {
+  try {
+    const res = await apiElyBy.ElyByTokenValid(accessToken, clientToken);
+    return res.status === 204; // ely.by trả 204 nếu token hợp lệ
+  } catch (e) {
+    console.error("[auth:isElyByTokenValid] Network error:", e?.message);
+    return false;
   }
+}
 
+// Làm mới access token ely.by bằng clientToken đã lưu — không cần nhập lại
+// mật khẩu, miễn token chưa bị thu hồi (đổi mật khẩu, đăng xuất trên web...).
+// Nếu refresh thất bại (403) thì bắt buộc gọi lại loginWithElyBy().
+async function refreshElyByToken(accessToken, clientToken) {
   let res;
   try {
-    res = await getApiElyBy().authenticate(login, password);
+    res = await apiElyBy.ElyByRefreshToken(accessToken, clientToken);
   } catch (e) {
-    if (["HTTP 401: Unauthorized"].includes(e?.message))
-      throw new Error(i18n.t("auth.elybyInvalidCredentials", currentLocale()));
-    else throw new Error(i18n.t("auth.elybyNetworkError", currentLocale()));
+    throw new Error(ELYBY_AUTHERROR[0]);
   }
 
   let data = {};
   try {
     data = await res.json();
-  } catch (e) {
-    /* body rỗng hoặc không phải JSON */
-  }
+  } catch (e) {}
 
-  if (!res.ok) {
-    // ely.by trả lỗi dạng { error, errorMessage }. errorMessage đã là tiếng
-    // Anh dễ hiểu (vd "Invalid credentials..."), nhưng vẫn kèm fallback.
-    const message =
-      data?.errorMessage || i18n.t("auth.elybyLoginFailed", currentLocale());
-    throw new Error(message);
-  }
+  if (!res.ok) throw new Error(data?.errorMessage || ELYBY_AUTHERROR[1]);
 
   const profile = data.selectedProfile;
   if (!profile) {
-    throw new Error(i18n.t("auth.elybyNoProfile", currentLocale()));
+    throw new Error(ELYBY_AUTHERROR[2]);
   }
-
-  const skincape = await getApiElyBy().skincape(profile.name);
-  data.skincape = skincape.ok ? await skincape.json() : null;
-
-  // console.log(data);
 
   return jsonData(
     data.accessToken,
@@ -232,10 +244,72 @@ async function loginWithElyBy(login, password) {
   );
 }
 
+async function loginWithElyBy(login, password) {
+  if (!login || !password) {
+    throw new Error(ELYBY_AUTHERROR[3]);
+  }
+
+  let res;
+  try {
+    res = await apiElyBy.ElyByLogin(login, password);
+  } catch (e) {
+    if (["HTTP 401: Unauthorized"].includes(e?.message))
+      throw new Error(ELYBY_AUTHERROR[4]);
+    else throw new Error(ELYBY_AUTHERROR[5]);
+  }
+
+  let data = {};
+  try {
+    data = await res.json();
+  } catch (e) {}
+
+  if (!res.ok) {
+    const msg = data?.errorMessage || ELYBY_AUTHERROR[6];
+    throw new Error(msg);
+  }
+
+  const profile = data.selectedProfile;
+  if (!profile) {
+    throw new Error(ELYBY_AUTHERROR[2]);
+  }
+
+  return jsonData(
+    data.accessToken,
+    data.clientToken,
+    profile.id,
+    profile.name,
+    "elyby",
+  );
+}
+
+// Điểm vào chung: nhận 1 account bất kỳ (msa/elyby/mojang-offline), tự kiểm
+// tra và làm mới token nếu cần, trả về account mới để lưu đè lên account cũ.
+// Ném lỗi rõ ràng nếu bắt buộc phải đăng nhập lại (session hết hạn hẳn).
+async function refreshAccount(account) {
+  if (!account?.meta?.type) return account;
+
+  const { meta, access_token, client_token } = account;
+
+  if (meta?.type === "msa") {
+    return await refreshMicrosoftToken();
+  }
+
+  if (meta?.type === "elyby") {
+    const valid = await isElyByTokenValid(access_token, client_token);
+    const refresh = await refreshElyByToken(access_token, client_token);
+    return valid ? account : refresh;
+  }
+
+  // "mojang" (offline) không có token thật -> không cần làm mới
+  return account;
+}
+
 module.exports = {
   loginWithMicrosoftAccount,
   loginWithMicrosoftAuthentication,
   logoutMicrosoft,
   loginOffline,
+  refreshElyByToken,
+  refreshAccount,
   loginWithElyBy,
 };

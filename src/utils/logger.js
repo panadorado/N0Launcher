@@ -12,7 +12,7 @@ const originalConsole = {
   debug: console.debug,
 };
 
-const LOGGER_TYPE = 'EWID';
+const LOGGER_TYPE = "EWID";
 
 // Dùng thư mục logs chuẩn của Electron (luôn có quyền ghi, không phụ thuộc
 // launcher được cài ở đâu) thay vì dò ngược __dirname — cách cũ có thể trỏ
@@ -23,9 +23,9 @@ const LOGGER_TYPE = 'EWID';
 function getLogFilePath(level, dateTime) {
   let dir;
   try {
-    dir = app.getPath('logs');
+    dir = app.getPath("logs");
   } catch (e) {
-    dir = path.join(os.tmpdir(), 'N0Launcher-logs');
+    dir = path.join(os.tmpdir(), "N0Launcher-logs");
   }
   return path.join(dir, `${level}-${dateTime}.log`);
 }
@@ -41,10 +41,15 @@ function _isEnableLog(char) {
   return LOGGER_TYPE.toUpperCase().indexOf(char) !== -1;
 }
 
-module.exports = function logger(level, message, printToConsole = true) {
+function logger(level, message, printToConsole = true) {
   const timestamp = new Date().toISOString();
   const dateTime = new Date()
-    .toLocaleDateString("en-US", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Ho_Chi_Minh" })
+    .toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: "Asia/Ho_Chi_Minh",
+    })
     .replace(/\//g, "_");
 
   const logFilePath = getLogFilePath(level, dateTime);
@@ -79,4 +84,50 @@ module.exports = function logger(level, message, printToConsole = true) {
         originalConsole.log(logMessage.trim());
     }
   }
-};
+}
+
+function logMessage(args) {
+  const msg = args
+    .map((a) =>
+      typeof a === "object" && a !== null
+        ? JSON.stringify(serialize(a), null, 2)
+        : a,
+    )
+    .join(" ");
+
+  // Bỏ qua các deprecation warning
+  if (
+    msg.includes("DeprecationWarning") ||
+    msg.includes("DEP0040") ||
+    msg.includes("punycode")
+  )
+    return "";
+
+  return msg;
+}
+
+function serialize(value) {
+  if (value instanceof Error) {
+    const base = {
+      name: value.name,
+      message: value.message,
+      stack: value.stack,
+    };
+    if (value.cause) base.cause = serialize(value.cause);
+    if (Array.isArray(value.errors)) {
+      // AggregateError.errors — danh sách các lỗi con gộp lại.
+      base.errors = value.errors.map(serialize);
+    }
+    return base;
+  }
+  return value;
+}
+
+// Override console
+console.log = (...args) => logger("INFO", logMessage);
+console.info = (...args) => logger("INFO", logMessage);
+console.warn = (...args) => logger("WARN", logMessage);
+console.error = (...args) => logger("ERROR", logger("WARN", logMessage));
+console.debug = (...args) => logger("DEBUG", logger("WARN", logMessage));
+
+module.exports = logger;

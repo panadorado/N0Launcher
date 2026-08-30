@@ -1,0 +1,34 @@
+{
+  "auth.loginRequire": "No has iniciado sesión.",
+  "auth.msaLoginFailed": "Error al iniciar sesión con Microsoft. Inténtalo de nuevo.",
+  "auth.msaLoginCancel": "Inicio de sesión con cuenta Microsoft cancelado.",
+  "auth.msaNoProfile": "No se pudo obtener un perfil de Minecraft para esta cuenta. Es posible que aún no tenga Minecraft Java Edition, o que la cuenta necesite migrarse/crear un personaje.",
+  "auth.offlineInvalidUsername": "El nombre solo puede contener letras, dígitos y guiones bajos (3-16 caracteres).",
+  "auth.elybyMissingCredentials": "Introduce tanto tu nombre de usuario como tu contraseña de ely.by.",
+  "auth.elybyNetworkError": "No se pudo conectar a ely.by. Comprueba tu red e inténtalo de nuevo.",
+  "auth.elybyInvalidCredentials": "Tu nombre de usuario o contraseña de ely.by es incorrecto.",
+  "auth.elybyLoginFailed": "Error al iniciar sesión en ely.by. Comprueba tu cuenta/contraseña.",
+  "auth.elybyNoProfile": "Esta cuenta de ely.by aún no tiene un personaje de Minecraft vinculado.",
+  "auth.errorGetSkin": "No se pudo obtener la información del skin",
+
+  "process.labelAlready": "Ya instalado, se omite el paso de reinstalación.",
+  "process.labelPreparing": "Preparando la instalación...",
+  "process.labelOriginalMinecraft": "Cargando Minecraft original",
+  "process.labelLoadingForge": "Cargando Forge",
+  "process.labelConfigFabric": "Configurando Fabric...",
+  "process.labelFinshConfigFabric": "La configuración de Fabric se ha completado.",
+  "process.labelDependencyLibraries": "Cargando bibliotecas de dependencias",
+  "process.labelDownloadCanceled": "Descarga detenida según se solicitó.",
+  "process.labelInstallationComplete": "¡Instalación completa!",
+
+  "java.labelDownloading": "Descargando Java",
+  "java.labelFinish": "Descarga de Java completa",
+  "launcher.labelDownloading": "Descargando",
+
+  "launcher.labelExtracting": "Extrayendo",
+  "launcher.labelGameRunning": "El juego se está ejecutando...",
+  "launcher.labelGameStopped": "Juego cerrado.",
+  "launcher.labelJavaIncompatible": "Java del sistema incompatible; descargando Java",
+  "launcher.labelLaunching": "Preparando el lanzamiento...",
+  "launcher.labelLaunchGame": "¡Lanzar juego!"
+}

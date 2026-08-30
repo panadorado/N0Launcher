@@ -1,0 +1,35 @@
+{
+  "auth.loginRequire": "Nicht angemeldet.",
+  "auth.msaLoginFailed": "Microsoft-Anmeldung fehlgeschlagen. Bitte erneut versuchen.",
+  "auth.msaLoginCancel": "Anmeldung mit Microsoft-Konto abgebrochen.",
+  "auth.masLoginSessionExpired": "Die Microsoft-Anmeldesitzung ist abgelaufen, bitte melden Sie sich erneut an.",
+  "auth.msaNoProfile": "Minecraft-Profil für dieses Konto konnte nicht abgerufen werden. Möglicherweise besitzt es noch keine Minecraft Java Edition, oder das Konto muss noch migriert/ein Charakter erstellt werden.",
+  "auth.offlineInvalidUsername": "Name darf nur Buchstaben, Ziffern und Unterstriche enthalten (3-16 Zeichen).",
+  "auth.elybyMissingCredentials": "Bitte gib sowohl deinen ely.by-Benutzernamen als auch dein Passwort ein.",
+  "auth.elybyNetworkError": "Verbindung zu ely.by fehlgeschlagen. Bitte Netzwerk prüfen und erneut versuchen.",
+  "auth.elybyInvalidCredentials": "Dein ely.by-Benutzername oder Passwort ist falsch.",
+  "auth.elybyLoginFailed": "ely.by-Anmeldung fehlgeschlagen. Bitte Konto/Passwort prüfen.",
+  "auth.elybyNoProfile": "Dieses ely.by-Konto hat noch keinen verknüpften Minecraft-Charakter.",
+  "auth.errorGetSkin": "Skin-Informationen konnten nicht abgerufen werden",
+
+  "process.labelAlready": "Bereits installiert, Neuinstallationsschritt wird übersprungen.",
+  "process.labelPreparing": "Installation wird vorbereitet...",
+  "process.labelOriginalMinecraft": "Originales Minecraft wird geladen",
+  "process.labelLoadingForge": "Forge wird geladen",
+  "process.labelConfigFabric": "Fabric wird konfiguriert...",
+  "process.labelFinshConfigFabric": "Die Fabric-Konfiguration wurde eingerichtet.",
+  "process.labelDependencyLibraries": "Abhängigkeitsbibliotheken werden geladen",
+  "process.labelDownloadCanceled": "Download auf Anfrage gestoppt.",
+  "process.labelInstallationComplete": "Installation abgeschlossen!",
+
+  "java.labelDownloading": "Java wird heruntergeladen",
+  "java.labelFinish": "Java-Download abgeschlossen",
+
+  "launcher.labelDownloading": "Herunterladen",
+  "launcher.labelExtracting": "Entpacken",
+  "launcher.labelGameRunning": "Spiel läuft...",
+  "launcher.labelGameStopped": "Spiel beendet.",
+  "launcher.labelJavaIncompatible": "System-Java inkompatibel; Java wird heruntergeladen",
+  "launcher.labelLaunching": "Vorbereitung zum Start...",
+  "launcher.labelLaunchGame": "Spiel starten!"
+}

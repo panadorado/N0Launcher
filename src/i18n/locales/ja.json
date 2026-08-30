@@ -1,0 +1,35 @@
+{
+  "auth.loginRequire": "ログインしていません。",
+  "auth.msaLoginFailed": "Microsoft サインインに失敗しました。もう一度お試しください。",
+  "auth.msaLoginCancel": "Microsoft アカウントのサインインがキャンセルされました。",
+  "auth.masLoginSessionExpired": "Microsoft のサインインセッションの有効期限が切れました。もう一度サインインしてください。",
+  "auth.msaNoProfile": "このアカウントの Minecraft プロフィールを取得できませんでした。Minecraft Java Edition を所有していないか、アカウントの移行/キャラクター作成が必要な可能性があります。",
+  "auth.offlineInvalidUsername": "名前には文字・数字・アンダースコアのみ使用できます（3〜16文字）。",
+  "auth.elybyMissingCredentials": "ely.by のユーザー名とパスワードの両方を入力してください。",
+  "auth.elybyNetworkError": "ely.by に接続できませんでした。ネットワークを確認して再試行してください。",
+  "auth.elybyInvalidCredentials": "ely.by のユーザー名またはパスワードが正しくありません。",
+  "auth.elybyLoginFailed": "ely.by のサインインに失敗しました。アカウント/パスワードを確認してください。",
+  "auth.elybyNoProfile": "この ely.by アカウントにはまだ Minecraft キャラクターがリンクされていません。",
+  "auth.errorGetSkin": "スキン情報を取得できませんでした",
+
+  "process.labelAlready": "既にインストール済みのため、再インストールをスキップします。",
+  "process.labelPreparing": "インストールを準備しています...",
+  "process.labelOriginalMinecraft": "オリジナルの Minecraft を読み込み中",
+  "process.labelLoadingForge": "Forge を読み込み中",
+  "process.labelConfigFabric": "Fabric を設定中...",
+  "process.labelFinshConfigFabric": "Fabric の設定が完了しました。",
+  "process.labelDependencyLibraries": "依存ライブラリを読み込み中",
+  "process.labelDownloadCanceled": "要求によりダウンロードを停止しました。",
+  "process.labelInstallationComplete": "インストール完了！",
+
+  "java.labelDownloading": "Java をダウンロード中",
+  "java.labelFinish": "Java のダウンロード完了",
+
+  "launcher.labelDownloading": "ダウンロード中",
+  "launcher.labelExtracting": "展開中",
+  "launcher.labelGameRunning": "ゲームが実行中です...",
+  "launcher.labelGameStopped": "ゲームが終了しました。",
+  "launcher.labelJavaIncompatible": "システムの Java が非互換のため、Java をダウンロード中",
+  "launcher.labelLaunching": "起動を準備しています...",
+  "launcher.labelLaunchGame": "ゲームを起動！"
+}

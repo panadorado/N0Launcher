@@ -1,0 +1,35 @@
+{
+  "auth.loginRequire": "로그인되지 않았습니다.",
+  "auth.msaLoginFailed": "Microsoft 로그인에 실패했습니다. 다시 시도해 주세요.",
+  "auth.msaLoginCancel": "Microsoft 계정 로그인이 취소되었습니다.",
+  "auth.masLoginSessionExpired": "Microsoft 로그인 세션이 만료되었습니다. 다시 로그인해 주세요.",
+  "auth.msaNoProfile": "이 계정의 Minecraft 프로필을 가져올 수 없습니다. Minecraft Java Edition을 소유하지 않았거나 계정 이전/캐릭터 생성이 필요할 수 있습니다.",
+  "auth.offlineInvalidUsername": "이름은 문자, 숫자, 밑줄만 사용할 수 있습니다 (3-16자).",
+  "auth.elybyMissingCredentials": "ely.by 사용자 이름과 비밀번호를 모두 입력해 주세요.",
+  "auth.elybyNetworkError": "ely.by에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도해 주세요.",
+  "auth.elybyInvalidCredentials": "ely.by 사용자 이름 또는 비밀번호가 올바르지 않습니다.",
+  "auth.elybyLoginFailed": "ely.by 로그인에 실패했습니다. 계정/비밀번호를 확인해 주세요.",
+  "auth.elybyNoProfile": "이 ely.by 계정에는 아직 연결된 Minecraft 캐릭터가 없습니다.",
+  "auth.errorGetSkin": "스킨 정보를 가져올 수 없습니다",
+
+  "process.labelAlready": "이미 설치되어 있어 재설치 단계를 건너뜁니다.",
+  "process.labelPreparing": "설치를 준비하는 중...",
+  "process.labelOriginalMinecraft": "원본 Minecraft 불러오는 중",
+  "process.labelLoadingForge": "Forge 불러오는 중",
+  "process.labelConfigFabric": "Fabric 구성하는 중...",
+  "process.labelFinshConfigFabric": "Fabric 구성이 완료되었습니다.",
+  "process.labelDependencyLibraries": "종속성 라이브러리 불러오는 중",
+  "process.labelDownloadCanceled": "요청에 따라 다운로드가 중지되었습니다.",
+  "process.labelInstallationComplete": "설치 완료!",
+
+  "java.labelDownloading": "Java 다운로드 중",
+  "java.labelFinish": "Java 다운로드 완료",
+
+  "launcher.labelDownloading": "다운로드 중",
+  "launcher.labelExtracting": "압축 해제 중",
+  "launcher.labelGameRunning": "게임이 실행 중입니다...",
+  "launcher.labelGameStopped": "게임이 종료되었습니다.",
+  "launcher.labelJavaIncompatible": "시스템 Java가 호환되지 않음; Java 다운로드 중",
+  "launcher.labelLaunching": "실행 준비 중...",
+  "launcher.labelLaunchGame": "게임 실행!"
+}

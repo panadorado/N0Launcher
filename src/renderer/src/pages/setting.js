@@ -1,8 +1,13 @@
 import { recommendRamMB } from "../utils/ram.js";
 import { escapeHtml } from "../utils/html.js";
-import { t, getLocale, getLaunch, availableLocales } from "../i18n/index.js";
+import {
+  t,
+  getLocale,
+  getLaunch,
+  availableLocales,
+  LOCALE_LABELS,
+} from "../i18n/index.js";
 
-const LOCALE_LABELS = { vi: "Tiếng Việt", en: "English" };
 const LAUNCHER_OPTION = {
   noneOption: {
     option: "noneOption",
@@ -18,10 +23,36 @@ const LAUNCHER_OPTION = {
   },
 };
 
-export function renderSettings(config, lastProfile = null) {
-  const ramMax = config?.memory?.max ?? 2048;
+// RAM tối đa của thanh trượt fallback về giá trị này khi không lấy được RAM
+// thật của máy (vd IPC lỗi) — chỉ là lưới an toàn, không nên xảy ra trong
+// điều kiện bình thường.
+const FALLBACK_MAX_RAM_MB = 16384;
+
+export async function renderSettings(config, lastProfile = null) {
   const autoRam = !!config?.autoRecommendRam;
   const recommended = recommendRamMB(lastProfile);
+
+  // Lấy tổng RAM vật lý thật của máy thay vì hard-code max = 16GB — máy có
+  // RAM > 16GB trước đây không thể cấp phát hết, máy có RAM < 16GB thì kéo
+  // thanh trượt lên mức RAM không tồn tại sẽ khiến Java -Xmx vượt quá RAM
+  // thật, dễ gây OOM/crash khi khởi chạy game.
+  let systemMaxRam = FALLBACK_MAX_RAM_MB;
+  try {
+    const memInfo = await window.api.getMemoryInfo();
+    if (memInfo?.totalMB) systemMaxRam = memInfo.totalMB;
+  } catch (e) {
+    console.error("Không lấy được thông tin RAM của máy:", e);
+  }
+  // Làm tròn xuống bội số của step (256) để khớp step="256" của <input type="range">.
+  systemMaxRam = Math.max(512, Math.floor(systemMaxRam / 256) * 256);
+
+  // Giá trị đã lưu trong config có thể lớn hơn RAM thật (vd config được
+  // chép từ máy khác có nhiều RAM hơn) — kẹp lại trong khoảng hợp lệ để
+  // tránh input range hiển thị/khởi tạo sai giá trị.
+  const ramMax = Math.min(
+    Math.max(config?.memory?.max ?? 2048, 512),
+    systemMaxRam,
+  );
   const useMirror = config?.network?.useMirror !== false;
   const proxy = config?.network?.proxy || "";
   const checkOnStartup = config?.updateCheck?.checkOnStartup !== false;
@@ -83,12 +114,12 @@ export function renderSettings(config, lastProfile = null) {
               <span id="ram-display" class="ram-value">${ramMax} MB</span>
             </div>
 
-            <input id="ram-max" type="range" min="512" max="16384" step="256" value="${ramMax}" ${autoRam ? "disabled" : ""}
+            <input id="ram-max" type="range" min="512" max="${systemMaxRam}" step="256" value="${ramMax}" ${autoRam ? "disabled" : ""}
                   oninput="document.getElementById('ram-display').textContent = this.value + ' MB';" />
 
             <div class="ram-range-labels">
               <span>512 MB</span>
-              <span>16 GB</span>
+              <span>${(systemMaxRam / 1024).toFixed(systemMaxRam % 1024 === 0 ? 0 : 1)} GB</span>
             </div>
             <p class="settings-hint">${t("settings.ram.hint")}</p>
 
