@@ -14,7 +14,7 @@ process.on("unhandledRejection", (reason) =>
 
 // Yêu cầu khóa single instance
 const gotTheLock = app.requestSingleInstanceLock();
-const openDevTool = true; // bật mode tooldev
+const openDevTool = false; // bật mode tooldev
 
 if (!gotTheLock) app.quit();
 else createMainWindow(app, openDevTool);
