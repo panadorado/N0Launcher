@@ -3,6 +3,7 @@
   "version": "1.0.9",
   "author": "Panadorado <chenhuanhui123@gmail.com>",
   "description": "N0Launcher make with love Minecraft",
+  "license": "MIT",
   "private": true,
   "main": "dist/main/index.js",
   "type": "commonjs",
