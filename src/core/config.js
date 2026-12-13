@@ -52,6 +52,8 @@ function migrateLegacyVersion(config) {
       loaderVersion: null,
       versionType: "release",
     });
+    // Người dùng cũ đã có world trong config.root -> không chuyển thư mục.
+    legacyProfile.dirName = null;
     config.profiles = [legacyProfile];
     config.lastProfileId = legacyProfile.id;
   }
@@ -92,9 +94,22 @@ function saveConfig(config) {
     const dir = path.dirname(configPath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
-    fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
+    // Ghi ra file tạm rồi đổi tên: app bị tắt giữa chừng cũng không làm hỏng
+    // file cấu hình (tự lưu khiến việc ghi diễn ra thường xuyên hơn).
+    const data = JSON.stringify(config, null, 2);
+    const tmpPath = `${configPath}.tmp`;
+    fs.writeFileSync(tmpPath, data);
+    try {
+      fs.renameSync(tmpPath, configPath);
+    } catch (e) {
+      // Windows: phần mềm diệt virus có thể đang giữ file -> ghi trực tiếp.
+      fs.writeFileSync(configPath, data);
+      fs.rmSync(tmpPath, { force: true });
+    }
+    return true;
   } catch (e) {
     console.error("Error saving configuration:", e);
+    return false;
   }
 }
 

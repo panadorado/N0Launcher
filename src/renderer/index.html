@@ -74,27 +74,22 @@
       </div>
     </div>
 
-    <!-- Huy hiệu tiến trình dạng vòng tròn (trước đây là thanh ngang full-width
-         ở đáy màn hình, hay đè lên nút "Lưu" của trang Cài đặt vì nó fixed
-         full-width bất kể trang nào đang mở). Giờ chỉ còn 1 khối tròn gọn ở
-         góc dưới-phải nên không còn che nút bấm nào của trang bên dưới. -->
+    <!-- Thanh tiến trình tải/cài đặt game (góc dưới-phải, không che nút của trang) -->
     <div id="progress-container">
-      <div class="progress-ring-wrap">
-        <svg class="progress-ring-svg" viewBox="0 0 64 64">
-          <circle class="progress-ring-track" cx="32" cy="32" r="27"></circle>
-          <circle
-            id="progress-fill"
-            class="progress-ring-bar"
-            cx="32"
-            cy="32"
-            r="27"
-          ></circle>
-        </svg>
-        <span id="progress-percent" class="progress-ring-percent">0%</span>
+      <div class="progress-head">
+        <span id="progress-label" class="progress-label">Đang chuẩn bị...</span>
+        <span id="progress-percent">0%</span>
       </div>
-      <span id="progress-label" class="progress-label-tip"
-        >Đang chuẩn bị...</span
+      <div
+        class="progress-track"
+        role="progressbar"
+        aria-labelledby="progress-label"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
       >
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
     </div>
 
     <!-- Thông báo cập nhật -->

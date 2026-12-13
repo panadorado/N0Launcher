@@ -70,6 +70,8 @@
   "mods.openFolder": "เปิดโฟลเดอร์ม็อด",
   "mods.sectionMods": "ม็อด",
   "mods.sectionPacks": "แพ็กทรัพยากร",
+  "mods.search": "ค้นหาตามชื่อ...",
+  "settings.network.proxyInvalid": "ที่อยู่พร็อกซีไม่ถูกต้อง (เช่น http://127.0.0.1:8080)",
   "mods.emptyMods": "ยังไม่มีม็อดใน",
   "mods.emptyPacks": "ยังไม่มีแพ็กทรัพยากรใน",
   "mods.toggleOn": "เปิดใช้ม็อด",

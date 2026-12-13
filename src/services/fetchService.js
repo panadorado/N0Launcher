@@ -1,5 +1,3 @@
-const { stringify } = require("qs");
-
 function fetchService(baseURL) {
   // ===== Validate baseURL =====
   if (!baseURL || typeof baseURL !== "string" || baseURL.trim() === "") {
@@ -26,7 +24,7 @@ function fetchService(baseURL) {
     // Xử lý query params bằng qs
     let finalUrl = url.startsWith("http") ? url : `${baseURL}${url}`;
     if (params && Object.keys(params).length > 0) {
-      const query = stringify(params);
+      const query = new URLSearchParams(params).toString();
       finalUrl += (finalUrl.includes("?") ? "&" : "?") + query;
     }
 

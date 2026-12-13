@@ -25,6 +25,7 @@
   color: var(--mc-text-muted);
 }
 
+/* ========== Skin Preview 3D ========== */
 .skin-layout {
   display: flex;
   gap: 1.5rem;
@@ -32,11 +33,12 @@
   flex-wrap: wrap;
 }
 
-/* ========== Skin Preview 3D ========== */
 .skin-preview-box {
   flex: 0 0 auto;
   width: 200px;
   height: 280px;
+  min-width: 200px;
+  min-height: 280px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -50,6 +52,8 @@
 .skin-preview-3d {
   width: 100%;
   height: 100%;
+  min-width: 1px;
+  min-height: 1px;
 }
 
 .skin-preview-3d canvas {
@@ -58,16 +62,28 @@
   display: block;
 }
 
-/* Fallback khi không có skin */
+/* Fallback khi không có skin hoặc WebGL lỗi */
 .skin-preview-fallback {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.75rem;
+  width: 100%;
+  height: 100%;
   text-align: center;
   color: var(--mc-text-faint);
   padding: 1rem;
+  box-sizing: border-box;
+}
+
+.skin-preview-fallback img {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  max-width: 120px;
+  max-height: 200px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.15);
 }
 
 .skin-preview-fallback i {
@@ -76,9 +92,11 @@
 }
 
 .skin-preview-fallback p {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   max-width: 160px;
   margin: 0;
+  line-height: 1.4;
+  opacity: 0.75;
 }
 
 /* ========== Thông tin + nút upload ========== */

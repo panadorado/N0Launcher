@@ -62,12 +62,15 @@ export function getSkinAvatarDataUrl(skinUrl, size = 128) {
 //   vd các tài khoản khác trong danh sách chuyển nhanh) dùng mineskin.eu tra
 //   theo tên tài khoản, giống hành vi cũ.
 export function getAccountAvatarFallbackUrl(account, skinData, size = 64) {
-  const isOffline = account?.meta?.type === "offline";
+  // Chỉ tài khoản Microsoft mới có username thật trên Mojang. Offline được lưu
+  // với type "mojang" (xem loginOffline), còn tên Ely.by thuộc máy chủ khác —
+  // tra mineskin.eu theo tên sẽ ra skin của một người chơi lạ trùng tên.
+  const isMicrosoft = account?.meta?.type === "msa";
   const skinFetched = typeof skinData !== "undefined" && skinData !== null;
   const knownEmptySkin = skinFetched && !skinData.skinUrl;
   const name = account?.name;
 
-  const useSteve = isOffline || knownEmptySkin || !name;
+  const useSteve = !isMicrosoft || knownEmptySkin || !name;
   const target = useSteve ? "steve" : encodeURIComponent(name);
   return `https://mineskin.eu/avatar/${target}/${size}`;
 }

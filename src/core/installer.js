@@ -43,6 +43,7 @@ const {
   fetchVersionListWithFallback,
 } = require("./network");
 
+// ─── Kiểm tra version đã cài chưa ───────────────────────────────────────
 function isVersionInstalled(gameDir, versionId) {
   if (!versionId) return false;
   const dir = path.join(gameDir, "versions", versionId);
@@ -52,6 +53,7 @@ function isVersionInstalled(gameDir, versionId) {
   );
 }
 
+// ─── Quản lý trạng thái task đang chạy / hủy ───────────────────────────
 let activeTask = null;
 let cancelRequested = false;
 
@@ -81,6 +83,12 @@ function unregisterActiveTask(task) {
   if (activeTask === task) activeTask = null;
 }
 
+// ─── Helper gọi onProgress cho gọn, tránh lặp lại object literal ──────
+function emitProgress(onProgress, phase, percent, label) {
+  onProgress({ phase, percent, label });
+}
+
+// ─── Chạy 1 task @xmcl/task và map progress của nó về khoảng [start,end] ──
 function runTrackedTask(rootTask, onProgress, { start, end, label }) {
   if (cancelRequested) {
     // Người dùng đã bấm "Dừng tải" trong lúc đang chuyển bước (giữa 2 lần
@@ -98,19 +106,90 @@ function runTrackedTask(rootTask, onProgress, { start, end, label }) {
         const ratio =
           total > 0 ? Math.min(1, Math.max(0, task.progress / total)) : 0;
         const percent = Math.round(start + ratio * (end - start));
-        onProgress({
-          phase: "downloading",
+        emitProgress(
+          onProgress,
+          "downloading",
           percent,
-          label:
-            total > 0
-              ? `${label}... (${task.progress}/${total})`
-              : `${label}...`,
-        });
+          total > 0 ? `${label}... (${task.progress}/${total})` : `${label}...`,
+        );
       },
     })
     .finally(() => {
       if (activeTask === rootTask) activeTask = null;
     });
+}
+
+// ─── Tính netOptions, có gắn javaPath nếu cần (dùng cho Forge/NeoForge) ──
+// Forge/NeoForge chạy bước "hậu xử lý" (post-processing — processor jar
+// như binpatcher, SpecialSource...) NGAY TRONG LÚC CÀI ĐẶT, không phải
+// lúc khởi chạy game. @xmcl/installer spawn java cho bước này với
+// `options.java ?? "java"` — fallback về chuỗi "java" trần y hệt MCLC
+// nếu không truyền tường minh, nên PHẢI truyền javaPath đã resolve sẵn
+// từ launcher.js (trước khi gọi installProfile), nếu không sẽ crash
+// "spawn java ENOENT" ngay giữa bước tải Forge trên máy không có java
+// trong $PATH của tiến trình app (rất hay gặp trên Linux).
+function resolveNetOptions(javaPath) {
+  const netOptions = getNetworkOptions();
+  const netOptionsWithJava = javaPath
+    ? { ...netOptions, java: javaPath }
+    : netOptions;
+  return { netOptions, netOptionsWithJava };
+}
+
+// ─── Factory tạo task cài loader — gom forge/neoforge vì logic gọi
+// runTrackedTask sau đó giống hệt nhau, chỉ khác cách build task ───────
+const LOADER_TASK_FACTORIES = {
+  forge: (profile, gameDir, netOptionsWithJava) =>
+    installForgeTask(
+      { version: profile.loaderVersion, mcversion: profile.gameVersion },
+      gameDir,
+      netOptionsWithJava,
+    ),
+  neoforge: (profile, gameDir, netOptionsWithJava) =>
+    installNeoForgedTask(
+      "neoforge",
+      profile.loaderVersion,
+      gameDir,
+      netOptionsWithJava,
+    ),
+};
+
+// ─── Cài riêng Fabric (không dùng @xmcl/task nên không qua runTrackedTask) ──
+async function installFabricLoader(profile, gameDir, onProgress, weights) {
+  emitProgress(onProgress, "downloading", weights.start, PROCESS_LABEL[4]);
+  const versionId = await installFabric({
+    minecraftVersion: profile.gameVersion,
+    version: profile.loaderVersion,
+    minecraft: gameDir,
+  });
+  emitProgress(onProgress, "downloading", weights.end, PROCESS_LABEL[5]);
+  return versionId;
+}
+
+// ─── Cài loader (forge/neoforge/fabric) theo profile, trả về versionId ────
+async function installLoader(
+  profile,
+  gameDir,
+  netOptionsWithJava,
+  onProgress,
+  weights,
+) {
+  const { loader } = profile;
+
+  if (loader === "fabric") {
+    return installFabricLoader(profile, gameDir, onProgress, weights);
+  }
+
+  const taskFactory = LOADER_TASK_FACTORIES[loader];
+  if (!taskFactory) {
+    throw new Error(`Loader not supported: ${loader}`);
+  }
+
+  return runTrackedTask(
+    taskFactory(profile, gameDir, netOptionsWithJava),
+    onProgress,
+    { start: weights.start, end: weights.end, label: PROCESS_LABEL[3] },
+  );
 }
 
 async function installProfile(
@@ -128,20 +207,12 @@ async function installProfile(
     : profile.installedVersionId;
 
   if (existingVersionId && isVersionInstalled(gameDir, existingVersionId)) {
-    onProgress({
-      phase: "installing",
-      percent: 100,
-      label: PROCESS_LABEL[0],
-    });
+    emitProgress(onProgress, "installing", 100, PROCESS_LABEL[0]);
     return existingVersionId;
   }
 
   resetCancelState();
-  onProgress({
-    phase: "installing",
-    percent: 0,
-    label: PROCESS_LABEL[1],
-  });
+  emitProgress(onProgress, "installing", 0, PROCESS_LABEL[1]);
 
   const vanillaWeightEnd = isVanilla ? 40 : 20;
   const loaderWeightEnd = isVanilla
@@ -153,21 +224,12 @@ async function installProfile(
   let versionId;
 
   try {
-    const netOptions = getNetworkOptions();
-    // Forge/NeoForge chạy bước "hậu xử lý" (post-processing — processor jar
-    // như binpatcher, SpecialSource...) NGAY TRONG LÚC CÀI ĐẶT, không phải
-    // lúc khởi chạy game. @xmcl/installer spawn java cho bước này với
-    // `options.java ?? "java"` — fallback về chuỗi "java" trần y hệt MCLC
-    // nếu không truyền tường minh, nên PHẢI truyền javaPath đã resolve sẵn
-    // từ launcher.js (trước khi gọi installProfile), nếu không sẽ crash
-    // "spawn java ENOENT" ngay giữa bước tải Forge trên máy không có java
-    // trong $PATH của tiến trình app (rất hay gặp trên Linux).
-    const netOptionsWithJava = javaPath
-      ? { ...netOptions, java: javaPath }
-      : netOptions;
+    const { netOptions, netOptionsWithJava } = resolveNetOptions(javaPath);
+
     const vanillaMeta = (
       await fetchVersionListWithFallback(getVersionList)
     ).versions.find((v) => v.id === profile.gameVersion);
+
     if (vanillaMeta) {
       await runTrackedTask(
         installTask(vanillaMeta, gameDir, netOptions),
@@ -182,53 +244,14 @@ async function installProfile(
 
     if (isVanilla) {
       versionId = profile.gameVersion;
-    } else if (profile.loader === "forge") {
-      versionId = await runTrackedTask(
-        installForgeTask(
-          { version: profile.loaderVersion, mcversion: profile.gameVersion },
-          gameDir,
-          netOptionsWithJava,
-        ),
-        onProgress,
-        {
-          start: vanillaWeightEnd,
-          end: loaderWeightEnd,
-          label: PROCESS_LABEL[3],
-        },
-      );
-    } else if (profile.loader === "neoforge") {
-      versionId = await runTrackedTask(
-        installNeoForgedTask(
-          "neoforge",
-          profile.loaderVersion,
-          gameDir,
-          netOptionsWithJava,
-        ),
-        onProgress,
-        {
-          start: vanillaWeightEnd,
-          end: loaderWeightEnd,
-          label: PROCESS_LABEL[3],
-        },
-      );
-    } else if (profile.loader === "fabric") {
-      onProgress({
-        phase: "downloading",
-        percent: vanillaWeightEnd,
-        label: PROCESS_LABEL[4],
-      });
-      versionId = await installFabric({
-        minecraftVersion: profile.gameVersion,
-        version: profile.loaderVersion,
-        minecraft: gameDir,
-      });
-      onProgress({
-        phase: "downloading",
-        percent: loaderWeightEnd,
-        label: PROCESS_LABEL[5],
-      });
     } else {
-      throw new Error(`Loader not supported: ${profile.loader}`);
+      versionId = await installLoader(
+        profile,
+        gameDir,
+        netOptionsWithJava,
+        onProgress,
+        { start: vanillaWeightEnd, end: loaderWeightEnd },
+      );
     }
 
     const resolved = await Version.parse(gameDir, versionId);
@@ -243,21 +266,13 @@ async function installProfile(
     );
   } catch (e) {
     if (e instanceof CancelledError) {
-      onProgress({
-        phase: "cancelled",
-        percent: 0,
-        label: PROCESS_LABEL[7],
-      });
+      emitProgress(onProgress, "cancelled", 0, PROCESS_LABEL[7]);
       throw new Error("Download stopped as requested.");
     }
     throw e;
   }
 
-  onProgress({
-    phase: "installing",
-    percent: 100,
-    label: PROCESS_LABEL[8],
-  });
+  emitProgress(onProgress, "installing", 100, PROCESS_LABEL[8]);
 
   return versionId;
 }

@@ -37,6 +37,10 @@ export function renderProfileRow(p) {
         <button onclick="openProfileFolderUI('${p.id}')" title="${t("versions.row.openFolder")}" class="btn-icon">
           <i class="fas fa-folder"></i>
         </button>
+        <button onclick="deleteProfileUI('${escapeHtml(versionLabel)}', '${p.id}')" title="${t("versions.row.delete")}" class="btn-icon-delete">
+          <i class="fas fa-trash"></i>
+        </button>
+        <!-- 
         <div class="profile-menu">
           <button onclick="toggleProfileMenu('${p.id}')" title="${t("versions.row.more")}" class="btn-icon">
             <i class="fas fa-ellipsis"></i>
@@ -47,6 +51,7 @@ export function renderProfileRow(p) {
             </button>
           </div>
         </div>
+        -->
       </div>
     </div>
   `;

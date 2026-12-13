@@ -10,3 +10,5 @@ scripts/obfuscate.js
 build.bat
 build_win.bat
 publish.sh
+fetchData.js
+_backup_truoc_sua

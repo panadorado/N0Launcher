@@ -24,16 +24,29 @@ const srcArrCopy = [
     src: "src/renderer/assets/N0Launcher.ico",
     dest: "dist/assets/icon.ico",
   },
+  {
+    src: "src/renderer/assets/modrinth.png",
+    dest: "dist/assets/modrinth.png",
+  },
 ];
 
 async function copyMainFiles() {
   console.log("📁 Đang copy main, preload & core...");
+  const started = Date.now();
 
-  for (const { src, dest } of srcArrCopy) {
-    await fs.copy(src, dest, { overwrite: true });
-  }
+  await Promise.all(
+    srcArrCopy.map(async ({ src, dest }) => {
+      // Xoá đích trước để file đã bỏ trong src không còn sót lại trong bản
+      // đóng gói. (dist/renderer do Vite tự dọn, không nằm trong danh sách.)
+      await fs.remove(dest);
+      await fs.copy(src, dest);
+    }),
+  );
 
-  console.log("✅ Copy thành công!");
+  console.log(`✅ Copy thành công! (${Date.now() - started}ms)`);
 }
 
-copyMainFiles().catch(console.error);
+copyMainFiles().catch((e) => {
+  console.error(e);
+  process.exit(1); // dừng build thay vì đóng gói bản thiếu file
+});

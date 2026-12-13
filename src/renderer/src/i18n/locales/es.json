@@ -70,6 +70,8 @@
   "mods.openFolder": "Abrir carpeta de mods",
   "mods.sectionMods": "Mods",
   "mods.sectionPacks": "Paquetes de recursos",
+  "mods.search": "Buscar por nombre...",
+  "settings.network.proxyInvalid": "Dirección de proxy no válida (p. ej. http://127.0.0.1:8080)",
   "mods.emptyMods": "Aún no hay mods en la",
   "mods.emptyPacks": "Aún no hay paquetes de recursos en la",
   "mods.toggleOn": "Activar mod",

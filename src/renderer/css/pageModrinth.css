@@ -1,0 +1,58 @@
+.btn-open-mods-folder .icon-modrinth {
+  background: url("../assets/modrinth-light.svg") no-repeat center center;
+  background-size: cover;
+  display: inline-block;
+  width: 13.5px;
+  height: 13.5px;
+}
+
+.btn-open-mods-folder:hover .icon-modrinth {
+  background: url("../assets/modrinth.svg") no-repeat center center;
+  background-size: cover;
+}
+
+.mod-download-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  min-width: 280px;
+  background: var(--surface-2, #1e1e22);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 10px;
+  padding: 10px 14px;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  z-index: 9999;
+}
+.mod-download-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+.mod-download-toast-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.mod-download-toast-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mod-download-toast-track {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.mod-download-toast-fill {
+  height: 100%;
+  background: var(--color-brand, #1bd96a);
+  transition: width 0.15s ease;
+}

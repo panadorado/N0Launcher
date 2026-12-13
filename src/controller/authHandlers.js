@@ -5,6 +5,7 @@ const {
   logoutMicrosoft,
   loginOffline,
   loginWithElyBy,
+  logoutElyby,
   refreshAccount,
 } = require("../core/auth");
 
@@ -29,7 +30,9 @@ class AuthHandlers {
       }),
     );
 
-    ipcMain.handle("auth:logoutMicrosoft", () => logoutMicrosoft());
+    ipcMain.handle("auth:logoutMicrosoft", (_event, uuid, provider) =>
+      logoutMicrosoft(uuid, provider),
+    );
 
     // Mở URL đăng nhập Microsoft (device code) trên trình duyệt hệ thống.
     // Phải làm ở main process: preload chạy sandbox không có module `shell`.
@@ -50,6 +53,8 @@ class AuthHandlers {
     ipcMain.handle("auth:loginWithElyBy", (_event, login, password) =>
       loginWithElyBy(login, password),
     );
+
+    ipcMain.handle("auth:logoutElyby", (_event, uuid) => logoutElyby(uuid));
 
     // Kiểm tra + làm mới token trước khi launch — renderer gọi ngay trước
     // launchGame() thay vì để launcher.js âm thầm dùng token đã hết hạn.

@@ -70,6 +70,8 @@
   "mods.openFolder": "Открыть папку модов",
   "mods.sectionMods": "Моды",
   "mods.sectionPacks": "Ресурс-паки",
+  "mods.search": "Поиск по названию...",
+  "settings.network.proxyInvalid": "Неверный адрес прокси (например, http://127.0.0.1:8080)",
   "mods.emptyMods": "В папке пока нет модов",
   "mods.emptyPacks": "В папке пока нет ресурс-паков",
   "mods.toggleOn": "Включить мод",

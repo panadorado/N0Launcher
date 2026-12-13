@@ -5,7 +5,8 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.invoke("auth:loginWithMicrosoftAccount"),
   loginWithMicrosoftAuthentication: () =>
     ipcRenderer.invoke("auth:loginWithMicrosoftAuthentication"),
-  logoutMicrosoft: () => ipcRenderer.invoke("auth:logoutMicrosoft"),
+  logoutMicrosoft: (uuid, provider) =>
+    ipcRenderer.invoke("auth:logoutMicrosoft", uuid, provider),
   // Đăng ký lắng nghe mã đăng nhập Microsoft (device code) gửi từ main
   // process ngay khi có, trước khi loginWithMicrosoftAuthentication() resolve xong.
   onMicrosoftDeviceCode: (callback) => {
@@ -23,6 +24,8 @@ contextBridge.exposeInMainWorld("api", {
   loginOffline: (username) => ipcRenderer.invoke("auth:loginOffline", username),
   loginWithElyBy: (login, password) =>
     ipcRenderer.invoke("auth:loginWithElyBy", login, password),
+  logoutElyby: (uuid) => ipcRenderer.invoke("auth:logoutElyby", uuid),
+
   launchGame: (account, profileId) =>
     ipcRenderer.invoke("launcher:launchGame", account, profileId),
   refreshAccount: (account) =>
@@ -46,6 +49,7 @@ contextBridge.exposeInMainWorld("api", {
   getSkinInfo: (account) => ipcRenderer.invoke("skin:get", account),
   selectAndUploadSkin: (account, variant) =>
     ipcRenderer.invoke("skin:selectAndUpload", account, variant),
+  getCachedSkinInfo: (uuid) => ipcRenderer.invoke("skin:getCached", uuid),
 
   // ---- Mạng & Mirror tải xuống ----
   checkMirrors: () => ipcRenderer.invoke("network:checkMirrors"),
@@ -95,5 +99,27 @@ contextBridge.exposeInMainWorld("api", {
     const listener = (_event, data) => callback(data);
     ipcRenderer.on("update:status", listener);
     return () => ipcRenderer.removeListener("update:status", listener);
+  },
+
+  //
+  modrinth: {
+    openBrowser: (params) =>
+      ipcRenderer.invoke("mod:modrinth:openBrowser", params),
+    setActiveProfile: (params) =>
+      ipcRenderer.invoke("mod:modrinth:setActiveProfile", params),
+    onInstalled: (cb) =>
+      ipcRenderer.on("mod:installed", (_e, data) => cb(data)),
+    onInstallFailed: (cb) =>
+      ipcRenderer.on("mod:install-failed", (_e, data) => cb(data)),
+    onInstallNote: (cb) =>
+      ipcRenderer.on("mod:install-note", (_e, data) => cb(data)),
+    onDownloadProgress: (cb) =>
+      ipcRenderer.on("mod:download-progress", (_e, data) => cb(data)),
+    onModpackProgress: (cb) =>
+      ipcRenderer.on("mod:modpack-progress", (_e, data) => cb(data)),
+    onModpackInstalled: (cb) =>
+      ipcRenderer.on("mod:modpack-installed", (_e, data) => cb(data)),
+    onModpackFailed: (cb) =>
+      ipcRenderer.on("mod:modpack-failed", (_e, data) => cb(data)),
   },
 });

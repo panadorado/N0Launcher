@@ -31,6 +31,7 @@ const configs = {
     "data: blob: https://ely.by",
     "data: blob: https://account.ely.by",
     "data: blob: https://mineskin.eu",
+    "data: blod: https://modrinth.com",
   ],
   "connect-src": ["self"],
 };

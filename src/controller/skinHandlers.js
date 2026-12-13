@@ -1,4 +1,8 @@
-const { getSkinInfo, selectAndUploadSkin } = require("../core/skin");
+const {
+  getSkinInfo,
+  selectAndUploadSkin,
+  getCachedSkinInfo,
+} = require("../core/skin");
 
 class SkinHandlers {
   register(ipcMain) {
@@ -6,6 +10,10 @@ class SkinHandlers {
     ipcMain.handle("skin:selectAndUpload", (_event, account, variant) =>
       selectAndUploadSkin(account, variant),
     );
+    // Đọc skin đã cache theo uuid, KHÔNG gọi API mạng — dùng để hiển thị
+    // avatar thật cho các tài khoản không phải đang active (dropdown chuyển
+    // tài khoản) mà không phải fetch lại mỗi lần render.
+    ipcMain.handle("skin:getCached", (_event, uuid) => getCachedSkinInfo(uuid));
   }
 }
 

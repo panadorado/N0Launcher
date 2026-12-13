@@ -70,6 +70,8 @@
   "mods.openFolder": "MODフォルダを開く",
   "mods.sectionMods": "MOD",
   "mods.sectionPacks": "リソースパック",
+  "mods.search": "名前で検索...",
+  "settings.network.proxyInvalid": "プロキシのアドレスが無効です（例: http://127.0.0.1:8080）",
   "mods.emptyMods": "このフォルダにMODはまだありません",
   "mods.emptyPacks": "このフォルダにリソースパックはまだありません",
   "mods.toggleOn": "MODを有効化",

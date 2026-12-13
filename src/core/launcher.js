@@ -4,7 +4,11 @@ const fs = require("fs");
 const path = require("path");
 const { Version } = require("@xmcl/core");
 const { loadConfig, saveConfig } = require("./config");
-const { findProfile, ensureProfileDir } = require("./profiles");
+const {
+  findProfile,
+  ensureProfileDir,
+  getProfileGameDir,
+} = require("./profiles");
 const { installProfile, isCancelRequested } = require("./installer");
 const { recommendRamMB } = require("./ram");
 const {
@@ -368,6 +372,11 @@ async function launchGame(account, profileId, onProgress = () => {}) {
     );
 
   const gameDir = ensureProfileDir(config, profile);
+  // Vanilla: file tải về (versions/libraries/assets) nằm chung ở config.root
+  // để không phải tải lại cho từng thư mục; chỉ dữ liệu chơi nằm ở gameDir.
+  // Mod loader: giữ như cũ, tất cả nằm trong gameDir.
+  const installDir =
+    profile.loader === "vanilla" ? getProfileGameDir(config, null) : gameDir;
 
   onProgress({
     phase: "preparing",
@@ -400,7 +409,7 @@ async function launchGame(account, profileId, onProgress = () => {}) {
 
   const versionId = await installProfile(
     profile,
-    gameDir,
+    installDir,
     onProgress,
     earlyJavaPath,
   );
@@ -416,7 +425,7 @@ async function launchGame(account, profileId, onProgress = () => {}) {
   let resolvedVersion = null;
 
   try {
-    resolvedVersion = await Version.parse(gameDir, versionId);
+    resolvedVersion = await Version.parse(installDir, versionId);
     requiredJavaMajor = resolvedVersion.javaVersion?.majorVersion || null;
     requiredJavaComponent = resolvedVersion.javaVersion?.component || null;
   } catch (e) {}
@@ -461,7 +470,7 @@ async function launchGame(account, profileId, onProgress = () => {}) {
 
     if (resolvedVersion) {
       // dùng spread thay vì template string
-      customArgs.push(...buildForgeModulePathArgs(resolvedVersion, gameDir));
+      customArgs.push(...buildForgeModulePathArgs(resolvedVersion, installDir));
     }
   }
 
@@ -495,7 +504,7 @@ async function launchGame(account, profileId, onProgress = () => {}) {
   const effectiveMinMB = Math.min(config.memory.min, effectiveMaxMB);
 
   const opts = {
-    root: gameDir,
+    root: installDir,
     version:
       profile.loader === "vanilla"
         ? { number: profile.gameVersion, type: versionTypeForLaunch }
@@ -513,6 +522,9 @@ async function launchGame(account, profileId, onProgress = () => {}) {
     ...(customArgs ? { customArgs } : {}),
     overrides: {
       detached: true,
+      ...(installDir !== gameDir
+        ? { gameDirectory: gameDir, cwd: gameDir }
+        : {}),
     },
   };
 

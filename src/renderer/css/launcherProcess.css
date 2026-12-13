@@ -50,23 +50,3 @@
 #auth-btn:focus-visible {
   box-shadow: 0 0 0 2px var(--mc-emerald-glow);
 }
-
-/* Trạng thái Đăng nhập (emerald) */
-#auth-btn.mode-login:hover {
-  background: var(--mc-emerald-gradient);
-  color: #04170c;
-}
-
-#auth-btn.mode-login:focus-visible {
-  box-shadow: 0 0 0 2px var(--mc-emerald-glow);
-}
-
-/* Trạng thái Đăng xuất (đỏ) */
-#auth-btn.mode-logout:hover {
-  background-color: transparent;
-  color: white;
-}
-
-#auth-btn.mode-logout:focus-visible {
-  box-shadow: 0 0 0 2px var(--mc-red-glow);
-}

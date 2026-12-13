@@ -1,4 +1,4 @@
-const { screen, BrowserWindow, session } = require("electron");
+const { BrowserWindow, session } = require("electron");
 const { registerIpcHandlers } = require("../controller/ipc");
 const { loadConfig } = require("../core/config");
 const { checkForUpdates } = require("../core/updater");
@@ -32,13 +32,18 @@ module.exports = function (app, openDevTool) {
   });
 
   let mainWindow;
+  const w = 1280,
+    h = 750;
   function createWindow() {
     mainWindow = new BrowserWindow({
-      width: 1024,
-      height: 768,
-      minWidth: 1024,
-      minHeight: 768,
+      width: w,
+      height: h,
+      minWidth: w,
+      minHeight: h,
       autoHideMenuBar: true,
+      // Chỉ hiện cửa sổ khi đã vẽ xong, tránh khung trắng lúc mở.
+      show: false,
+      backgroundColor: "#101418",
       webPreferences: {
         devTools: openDevTool,
         preload: path.join(__dirname, "../preload/index.js"),
@@ -48,6 +53,8 @@ module.exports = function (app, openDevTool) {
       icon: path.join(__dirname, "../assets/N0Launcher.png"),
     });
 
+    mainWindow.once("ready-to-show", () => mainWindow?.show());
+
     const { webRequest } = session.defaultSession;
     webRequest.onHeadersReceived((details, callback) => CSP(details, callback));
 
@@ -55,6 +62,12 @@ module.exports = function (app, openDevTool) {
     if (openDevTool) mainWindow.webContents.openDevTools();
 
     logWebContents(mainWindow);
+
+    // global.mainWindowRef = mainWindow;
+    // mainWindow.on("closed", () => {
+    //   if (global.mainWindowRef === mainWindow) global.mainWindowRef = null;
+    // });
+    mainWindow.on("closed", () => (mainWindow = null));
   }
 
   // Tiến trình phụ (GPU, network service, tiện ích...) bị crash không làm
@@ -67,14 +80,17 @@ module.exports = function (app, openDevTool) {
     );
   });
 
+  // hoặc
+  // Tắt GPU chỉ trên Linux (máy ảo/driver lỗi); trên Windows/macOS render bằng
+  // phần mềm làm giao diện mở chậm và giật.
+  if (process.platform === "linux") {
+    app.commandLine.appendSwitch("disable-gpu");
+    app.commandLine.appendSwitch("disable-gpu-compositing");
+  }
   app.whenReady().then(() => {
     createWindow();
     registerIpcHandlers(mainWindow);
     setupRendererLogging(mainWindow);
-
-    // Tất cả màn hình
-    // const primary = screen.getPrimaryDisplay();
-    // logger("INFO", `[screen]: ${JSON.stringify(primary.size)}`);
 
     // Tự kiểm tra cập nhật lúc khởi động (nếu người dùng không tắt trong Cài
     // đặt) — chỉ KIỂM TRA, không tự tải/cài; renderer quyết định có hỏi
@@ -94,6 +110,7 @@ module.exports = function (app, openDevTool) {
   });
 
   app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") app.quit();
+    // Thoát hẳn cả trên macOS: launcher không tạo lại cửa sổ khi bấm icon Dock.
+    app.quit();
   });
 };

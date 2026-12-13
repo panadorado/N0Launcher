@@ -70,6 +70,8 @@
   "mods.openFolder": "모드 폴더 열기",
   "mods.sectionMods": "모드",
   "mods.sectionPacks": "리소스 팩",
+  "mods.search": "이름으로 검색...",
+  "settings.network.proxyInvalid": "잘못된 프록시 주소입니다 (예: http://127.0.0.1:8080)",
   "mods.emptyMods": "이 폴더에 모드가 아직 없습니다",
   "mods.emptyPacks": "이 폴더에 리소스 팩이 아직 없습니다",
   "mods.toggleOn": "모드 활성화",

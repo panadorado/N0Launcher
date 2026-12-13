@@ -210,12 +210,9 @@ export async function renderSettings(config, lastProfile = null) {
           </div>
         </div>
 
-        <!-- Nút lưu + thông báo -->
+        <!-- Thông báo đã tự lưu -->
         <div class="settings-actions">
-          <button onclick="saveSettings()" class="btn-save-settings">
-            <i class="fas fa-floppy-disk"></i> ${t("settings.save")}
-          </button>
-          <span id="settings-toast">
+          <span id="settings-toast" role="status">
             <i class="fas fa-check-circle"></i> ${t("settings.saved")}
           </span>
         </div>

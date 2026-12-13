@@ -10,6 +10,8 @@ export default defineConfig({
     chunkSizeWarningLimit: 1500,
     outDir: "../../dist/renderer",
     emptyOutDir: true,
+    // Chỉ chạy trong Chromium của Electron, không cần hạ cấp cú pháp.
+    target: "chrome140",
   },
   resolve: {
     alias: {

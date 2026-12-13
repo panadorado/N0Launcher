@@ -45,13 +45,17 @@ function createProfileObject({
     // 'release' | 'snapshot' | 'modified' — dùng để lọc theo checkbox trên UI.
     // Bất kỳ loader nào khác vanilla đều được coi là "Đã sửa đổi".
     versionType: isVanilla ? versionType || "release" : "modified",
-    // Thư mục con TƯƠNG ĐỐI so với config.root, chỉ áp dụng cho mod loader.
-    // Cấu trúc: mods/<loader>/<gameVersion>-<loaderVersion rút gọn>
-    // => các cấu hình modded được tách thư mục theo loader + version để
-    //    tránh xung đột file mod giữa Forge/NeoForge/Fabric hoặc giữa các
-    //    phiên bản Minecraft khác nhau.
+    // Thư mục game riêng, TƯƠNG ĐỐI so với config.root:
+    //   instances/vanilla/<gameVersion>         (saves, options... của vanilla;
+    //                                            versions/libraries/assets vẫn
+    //                                            dùng chung ở config.root)
+    //   mods/<loader>/<gameVersion>-<loader>    (mod loader)
     dirName: isVanilla
-      ? null
+      ? path.join(
+          "instances",
+          "vanilla",
+          String(gameVersion).replace(/[^\w.-]/g, "_"),
+        )
       : path.join(
           "mods",
           loader,
@@ -107,7 +111,8 @@ async function removeProfile(config, profileId) {
 
   // dirName có thể dùng chung giữa nhiều profile (cùng loader + version),
   // nên chỉ xoá thư mục khi không còn profile nào khác trỏ tới nó.
-  if (target.dirName) {
+  // Thư mục vanilla chứa world của người chơi: không tự xoá theo cấu hình.
+  if (target.dirName && target.loader !== "vanilla") {
     const stillInUse = config.profiles.some(
       (p) => p.dirName === target.dirName,
     );
@@ -123,10 +128,8 @@ async function removeProfile(config, profileId) {
 
 /**
  * Trả về đường dẫn thư mục game (tuyệt đối) sẽ dùng để launch cho 1 profile.
- * - Vanilla: dùng thẳng config.root (giữ hành vi cũ).
- * - Forge/NeoForge/Fabric: config.root/mods/<loader>/<version> — thư mục
- *   riêng biệt cho từng loader+version để mod của bản này không lẫn vào bản
- *   khác (ví dụ mods Forge 1.20.1 sẽ không nằm chung với mods Fabric 1.21.3).
+ * - Profile có dirName: config.root/<dirName>, tách biệt theo phiên bản.
+ * - Vanilla tạo từ trước (dirName null): giữ config.root để không "mất" world.
  */
 function getProfileGameDir(config, profile) {
   // Fallback này chỉ chạy nếu config.root bị thiếu — về lý thuyết không xảy
@@ -136,7 +139,7 @@ function getProfileGameDir(config, profile) {
   const root = path.resolve(
     config.root || path.join(app.getPath("userData"), "../.minecraft"),
   );
-  if (!profile || profile.loader === "vanilla" || !profile.dirName) return root;
+  if (!profile || !profile.dirName) return root;
   return path.join(root, profile.dirName);
 }
 

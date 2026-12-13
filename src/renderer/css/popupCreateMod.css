@@ -378,6 +378,24 @@
   margin-bottom: 2.5rem;
 }
 
+/* Badges tóm tắt cấu hình (game version / loader version / tên cấu hình) —
+   hiển thị trong .mods-toolbar khi mục Mods được nhúng vào trang Home
+   (renderProfileBadges + renderModsToolbarLocked). Dùng flex riêng cho
+   nhóm này thay vì để .version-badge trôi tự do, tránh bị lệch hàng khi
+   đứng cạnh nút Bắt đầu/dropdown/menu — đồng thời bỏ margin-left mặc định
+   của .version-badge (dùng cho ngữ cảnh cũ trong <h3>) để khoảng cách giữa
+   các badge chỉ do "gap" quyết định, không bị cộng dồn lệch. */
+.profile-badges-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.profile-badges-row .version-badge {
+  margin-left: 0;
+}
+
 #mods-profile-select {
   background-color: var(--mc-bg-2);
   border: 1px solid var(--mc-border-strong);
@@ -673,6 +691,29 @@
   gap: 1.5rem;
 }
 
+/* ===== Mục Mods nhúng trong trang Home (renderModsToolbarLocked) =====
+   Khác với .mods-page (trang Mods độc lập, có min-height:70vh + flex
+   center để tự đứng giữa màn hình), khối nhúng này chỉ là 1 phần tử con
+   (flex item) của .minecraft-bg — cha đã có `gap: 1.5rem` giữa các con nên
+   KHÔNG thêm margin-top ở đây nữa, tránh cộng dồn khoảng cách gấp đôi. */
+.mods-embedded {
+  width: 100%;
+  max-width: none;
+  flex-shrink: 0;
+}
+
+.mods-embedded .mods-header {
+  margin-bottom: 1.5rem;
+}
+
+/* Dropdown bị khoá cứng (chỉ 1 option, disabled) — làm rõ trạng thái này
+   bằng giao diện thay vì chỉ dựa vào con trỏ "not-allowed" mặc định của
+   trình duyệt, tránh người dùng tưởng đây là lỗi UI. */
+.mods-embedded #mods-profile-select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 /* ===== Responsive — màn hình nhỏ (mốc 1024x869) ===== */
 @media (max-width: 1100px), (max-height: 900px) {
   .mods-page {
@@ -699,4 +740,110 @@
   .mods-sections {
     gap: 1rem;
   }
+}
+
+/* ===== Danh sách mod / resource pack nhiều file ===== */
+/* Bỏ qua layout/paint cho các hàng nằm ngoài khung nhìn. */
+.mod-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4rem;
+}
+
+.pack-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4.5rem;
+}
+
+.mod-row[hidden],
+.pack-row[hidden] {
+  display: none;
+}
+
+/* Tiêu đề + ô tìm kiếm luôn ở trên khi cuộn. */
+.mods-section-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  gap: 0.75rem;
+  background: var(--mc-bg-2);
+}
+
+.mods-search {
+  width: min(16rem, 50%);
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--mc-border-strong);
+  background: transparent;
+  color: var(--mc-text);
+  font-size: 0.8rem;
+}
+
+/* ===== Tabs Mods / Resource Pack ===== */
+.mods-sections {
+  gap: 0;
+}
+
+.mods-tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--mc-border);
+}
+
+.mods-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.1rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--mc-text-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mods-tab:hover {
+  color: var(--mc-text);
+}
+
+.mods-tab.active {
+  color: #ffffff;
+  border-bottom-color: var(--mc-emerald-400);
+}
+
+.mods-tab:focus-visible {
+  outline: 2px solid var(--mc-emerald-glow);
+  outline-offset: -2px;
+}
+
+.mods-tab .icon-mods {
+  color: var(--mc-diamond-400);
+}
+
+.mods-tab .icon-packs {
+  color: #c084fc;
+}
+
+.mods-tab-count {
+  min-width: 1.6rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Chỉ còn 1 danh sách hiển thị nên cho cao hơn. */
+.mods-section {
+  max-height: max(300px, 55vh);
+  border-top: none;
+}
+
+.mods-section-header {
+  justify-content: flex-end;
+}
+
+.mods-search {
+  width: 100%;
 }

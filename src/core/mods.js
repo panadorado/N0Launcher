@@ -1,12 +1,7 @@
 const fs = require("fs");
 const path = require("path");
-const { app } = require("electron");
-const {
-  readForgeMod,
-  readFabricMod,
-  readQuiltMod,
-} = require("@xmcl/mod-parser");
-const { readPackMetaAndIcon } = require("@xmcl/resourcepack");
+const { app, nativeImage } = require("electron");
+const { readModMetadata, readPack } = require("./metaClient");
 const { loadConfig } = require("./config");
 const { findProfile, getProfileGameDir } = require("./profiles");
 
@@ -24,7 +19,7 @@ const { findProfile, getProfileGameDir } = require("./profiles");
 //   tránh phải parse lại từ đầu mỗi lần khởi động app.
 const CACHE_FILE = path.join(
   app.getPath("userData"),
-  "mods-metadata-cache.json",
+  "mods-metadata-cache-v2.json",
 );
 
 let modMetaCache = null; // Map<fullPathKhôngKèmDisabled, { size, mtimeMs, meta }>
@@ -90,36 +85,42 @@ function resolveInsideDir(dir, file) {
   return target;
 }
 
-async function readModMetadata(fullPath, loader) {
-  const attempts =
-    loader === "fabric"
-      ? [readFabricMod, readQuiltMod]
-      : loader === "forge" || loader === "neoforge"
-        ? [readForgeMod, readFabricMod]
-        : [readForgeMod, readFabricMod, readQuiltMod];
-
-  for (const reader of attempts) {
-    try {
-      const meta = await reader(fullPath);
-      const first = Array.isArray(meta) ? meta[0] : meta;
-      if (!first) continue;
-      return {
-        modid: first.modid || first.id || null,
-        name: first.name || first.modid || first.id || null,
-        version: first.version || null,
-        description:
-          typeof first.description === "string" ? first.description : null,
-      };
-    } catch (e) {
-      // thử reader tiếp theo
+// Mở hàng trăm file zip cùng lúc dễ gây ngốn RAM / lỗi EMFILE, nên chỉ xử lý
+// tối đa `limit` file một lượt. Kết quả giữ đúng thứ tự đầu vào.
+async function mapLimit(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]);
     }
   }
-  return null;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, worker),
+  );
+  return results;
+}
+
+const PARSE_CONCURRENCY = 4;
+
+// Ô icon chỉ rộng 48px nhưng pack.png thường 256-1024px: thu nhỏ để giảm dữ
+// liệu gửi qua IPC, dung lượng cache và thời gian giải mã ảnh trên giao diện.
+const ICON_SIZE = 96;
+
+function toIconDataUrl(icon) {
+  if (!icon) return null;
+  let buffer = Buffer.from(icon);
+  const image = nativeImage.createFromBuffer(buffer);
+  if (!image.isEmpty() && image.getSize().width > ICON_SIZE) {
+    buffer = image.resize({ width: ICON_SIZE, quality: "good" }).toPNG();
+  }
+  return `data:image/png;base64,${buffer.toString("base64")}`;
 }
 
 // Liệt kê toàn bộ mod trong thư mục mods/ của 1 profile. File `.jar.disabled`
 // (quy ước phổ biến của các launcher khác) được coi là mod đã tắt.
-async function listMods(profileId) {
+async function scanMods(profileId) {
   const config = loadConfig();
   const profile = getProfileOrThrow(config, profileId);
   if (profile.loader === "vanilla") return [];
@@ -133,15 +134,17 @@ async function listMods(profileId) {
   const files = fs
     .readdirSync(dir)
     .filter((f) => /\.jar(\.disabled)?$/i.test(f));
-  const results = await Promise.all(
-    files.map(async (file) => {
+  const results = await mapLimit(
+    files,
+    PARSE_CONCURRENCY,
+    async (file) => {
       const enabled = !/\.disabled$/i.test(file);
       const baseName = file.replace(/\.disabled$/i, "");
       const full = path.join(dir, file);
 
       let stat;
       try {
-        stat = fs.statSync(full);
+        stat = await fs.promises.stat(full);
       } catch (e) {
         stat = null;
       }
@@ -182,7 +185,7 @@ async function listMods(profileId) {
         size,
         unrecognized: !meta,
       };
-    }),
+    },
   );
 
   // Dọn cache: bỏ entry của mod đã bị xoá khỏi thư mục, tránh cache phình
@@ -236,7 +239,7 @@ function deleteMod(profileId, file) {
 // Liệt kê resource pack (.zip) trong thư mục resourcepacks/ của 1 profile,
 // kèm icon (pack.png, trả về dạng data URL để hiển thị trực tiếp trong UI)
 // và mô tả từ pack.mcmeta.
-async function listResourcePacks(profileId) {
+async function scanResourcePacks(profileId) {
   const config = loadConfig();
   const profile = getProfileOrThrow(config, profileId);
   const dir = resourcePacksDir(config, profile);
@@ -246,13 +249,15 @@ async function listResourcePacks(profileId) {
   let cacheChanged = false;
 
   const files = fs.readdirSync(dir).filter((f) => /\.zip$/i.test(f));
-  const results = await Promise.all(
-    files.map(async (file) => {
+  const results = await mapLimit(
+    files,
+    PARSE_CONCURRENCY,
+    async (file) => {
       const full = path.join(dir, file);
 
       let stat;
       try {
-        stat = fs.statSync(full);
+        stat = await fs.promises.stat(full);
       } catch (e) {
         stat = null;
       }
@@ -269,21 +274,8 @@ async function listResourcePacks(profileId) {
 
       let data;
       try {
-        const { metadata, icon } = await readPackMetaAndIcon(full);
-        const description =
-          typeof metadata?.description === "string"
-            ? metadata.description
-            : metadata?.description
-              ? JSON.stringify(metadata.description)
-              : "";
-        data = {
-          file,
-          description,
-          packFormat: metadata?.pack_format ?? null,
-          icon: icon
-            ? `data:image/png;base64,${Buffer.from(icon).toString("base64")}`
-            : null,
-        };
+        const { description, packFormat, icon } = await readPack(full);
+        data = { file, description, packFormat, icon: toIconDataUrl(icon) };
       } catch (e) {
         data = {
           file,
@@ -303,7 +295,7 @@ async function listResourcePacks(profileId) {
         cacheChanged = true;
       }
       return data;
-    }),
+    },
   );
 
   const validKeys = new Set(files.map((f) => path.join(dir, f)));
@@ -318,6 +310,23 @@ async function listResourcePacks(profileId) {
 
   return results.sort((a, b) => a.file.localeCompare(b.file, "vi"));
 }
+
+// Đổi trang liên tục không được quét cùng 1 thư mục nhiều lần song song.
+function dedupe(fn) {
+  const running = new Map();
+  return (key) => {
+    if (!running.has(key)) {
+      running.set(
+        key,
+        fn(key).finally(() => running.delete(key)),
+      );
+    }
+    return running.get(key);
+  };
+}
+
+const listMods = dedupe(scanMods);
+const listResourcePacks = dedupe(scanResourcePacks);
 
 module.exports = {
   listMods,

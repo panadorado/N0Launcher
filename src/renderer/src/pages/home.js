@@ -65,55 +65,6 @@ const VERSION_BADGE_CLASSES = {
   rose: "version-badge version-badge-rose",
 };
 
-const VERSION_ICON_CLASSES = {
-  slate: { bg: "version-icon version-icon-slate", text: "version-icon-slate" },
-  gray: { bg: "version-icon version-icon-gray", text: "version-icon-gray" },
-  zinc: { bg: "version-icon version-icon-zinc", text: "version-icon-zinc" },
-  neutral: {
-    bg: "version-icon version-icon-neutral",
-    text: "version-icon-neutral",
-  },
-  stone: { bg: "version-icon version-icon-stone", text: "version-icon-stone" },
-  red: { bg: "version-icon version-icon-red", text: "version-icon-red" },
-  orange: {
-    bg: "version-icon version-icon-orange",
-    text: "version-icon-orange",
-  },
-  amber: { bg: "version-icon version-icon-amber", text: "version-icon-amber" },
-  yellow: {
-    bg: "version-icon version-icon-yellow",
-    text: "version-icon-yellow",
-  },
-  lime: { bg: "version-icon version-icon-lime", text: "version-icon-lime" },
-  green: { bg: "version-icon version-icon-green", text: "version-icon-green" },
-  emerald: {
-    bg: "version-icon version-icon-emerald",
-    text: "version-icon-emerald",
-  },
-  teal: { bg: "version-icon version-icon-teal", text: "version-icon-teal" },
-  cyan: { bg: "version-icon version-icon-cyan", text: "version-icon-cyan" },
-  sky: { bg: "version-icon version-icon-sky", text: "version-icon-sky" },
-  blue: { bg: "version-icon version-icon-blue", text: "version-icon-blue" },
-  indigo: {
-    bg: "version-icon version-icon-indigo",
-    text: "version-icon-indigo",
-  },
-  violet: {
-    bg: "version-icon version-icon-violet",
-    text: "version-icon-violet",
-  },
-  purple: {
-    bg: "version-icon version-icon-purple",
-    text: "version-icon-purple",
-  },
-  fuchsia: {
-    bg: "version-icon version-icon-fuchsia",
-    text: "version-icon-fuchsia",
-  },
-  pink: { bg: "version-icon version-icon-pink", text: "version-icon-pink" },
-  rose: { bg: "version-icon version-icon-rose", text: "version-icon-rose" },
-};
-
 const MODLOADER_BADGE_CLASS = {
   vanilla: VERSION_BADGE_CLASSES["emerald"],
   forge: VERSION_BADGE_CLASSES["slate"],
@@ -121,52 +72,78 @@ const MODLOADER_BADGE_CLASS = {
   fabric: VERSION_BADGE_CLASSES["cyan"],
 };
 
-const MODLOADER_ICON_CLASS = {
-  vanilla: VERSION_ICON_CLASSES["emerald"],
-  forge: VERSION_ICON_CLASSES["slate"],
-  neoforge: VERSION_ICON_CLASSES["orange"],
-  fabric: VERSION_ICON_CLASSES["cyan"],
-};
-
 const MODLOADER_ICON_NAME = {
-  Vanilla: "fa-brands fa-bitbucket",
-  Forge: "fas fa-hammer",
-  NeoForge: "fab fa-gitlab",
-  Fabric: "fas fa-layer-group",
+  vanilla: "fa-brands fa-bitbucket",
+  forge: "fas fa-hammer",
+  neoforge: "fab fa-gitlab",
+  fabric: "fas fa-layer-group",
 };
 
 function versionBadgeModLoader(nameloader) {
   return MODLOADER_BADGE_CLASS[nameloader] || VERSION_BADGE_CLASSES.blue;
 }
 
-function versionIconModLoader(nameloader) {
-  return MODLOADER_ICON_CLASS[nameloader] || VERSION_ICON_CLASSES.blue;
+// Badges tóm tắt cấu hình đang chơi (phiên bản Minecraft / phiên bản
+// loader / tên cấu hình) — hiển thị trên trang Home, ngay trong toolbar
+// của khối Mods nhúng (xem renderModsToolbarLocked trong mods.js).
+// Trước đây icon của badge thứ 3 được suy ra bằng cách tách từ đầu tiên
+// trong profile.name (vd "NeoForge 1.21.1" -> "NeoForge") rồi tra vào bảng
+// icon — cách này VỠ ngay khi người dùng đặt tên tuỳ ý (vd "SMP-Fantacy"),
+// vì tên đó không khớp bất kỳ key nào trong bảng. Giờ tra thẳng theo
+// profile.loader ('vanilla'|'forge'|'neoforge'|'fabric'), luôn đúng bất kể
+// người dùng đặt tên cấu hình là gì.
+export function renderProfileBadges(profile) {
+  if (!profile) return "";
+  const badgeClass = versionBadgeModLoader(profile.loader);
+  const iconName = MODLOADER_ICON_NAME[profile.loader] || "fas fa-cube";
+
+  return `
+    <span class="version-badge ${badgeClass}">
+      <i class="fas fa-cube"></i>
+      ${escapeHtml(profile.gameVersion)}
+    </span>
+    ${
+      profile.loaderVersion
+        ? `
+    <span class="version-badge ${badgeClass}">
+      <i class="fa-solid fa-tag"></i>
+      ${escapeHtml(profile.loaderVersion)}
+    </span>`
+        : ""
+    }
+    <span class="version-badge ${badgeClass}">
+      <i class="${iconName}"></i>
+      ${escapeHtml(profile.name)}
+    </span>
+  `;
 }
 
-export async function renderHome(
-  currentAccount,
-  config,
-  getVersionList,
-  lastProfile,
-) {
+// Khối trang chủ cho cấu hình Vanilla: không có mods/resource pack nên chỉ
+// cần badges phiên bản, nút Bắt đầu và nút mở thư mục game.
+export function renderVanillaPanel(profile) {
+  if (!profile) return "";
+
+  return `
+    <div class="mods-container mods-embedded">
+      <div class="mods-toolbar">
+        <div class="profile-badges-row">${renderProfileBadges(profile)}</div>
+
+        <button id="play-main-btn" onclick="startGame()">
+          <i id="play-btn-icon" class="fas fa-play"></i>
+          <span id="play-btn-text">${t("common.start")}</span>
+        </button>
+
+        <button onclick="openProfileFolderUI('${profile.id}')" class="btn-open-mods-folder">
+          <i class="fas fa-folder-open"></i> ${t("versions.row.openFolder")}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+export async function renderHome(currentAccount, modsSectionHtml = "") {
   const isLoggedIn = !!currentAccount;
   const accountType = typeAccount(currentAccount?.meta?.type);
-  const selectedVersion = lastProfile?.gameVersion || null;
-
-  const versions = await getVersionList();
-  const versionInfo = selectedVersion
-    ? versions.find((v) => v.id === selectedVersion) || null
-    : null;
-
-  const minecraftUpdates = [
-    "The Halloween Update",
-    "The Update That Changed The World",
-    "The Bountiful Update",
-    "The World of Color Update",
-    "The Nether Update",
-    "Tricky Trials Update",
-  ];
-  const randomIndex = Math.floor(Math.random() * minecraftUpdates.length);
 
   return `
     <div class="minecraft-bg">
@@ -188,77 +165,17 @@ export async function renderHome(
         </div>
       </div>
 
-      <!-- ===== Preview Version ===== -->
-      <div class="preview-card">
-        ${
-          lastProfile
-            ? `
-          <div class="preview-header">
-            <div>
-              <p class="preview-label">${t("home.previewLabel")}</p>
-              <h3 class="preview-title">
-                <span class="version-badge ${versionBadgeModLoader(lastProfile.loader)}">
-                  <i class="fas fa-cube"></i>
-                  ${escapeHtml(selectedVersion)}
-                </span>
-                ${
-                  versionInfo
-                    ? `
-                  <span class="version-badge ${versionBadgeModLoader(lastProfile.loader)}">
-                    <i class="fa-solid fa-tag"></i>
-                    ${escapeHtml(!versionInfo.label ? minecraftUpdates[randomIndex] : versionInfo.label)}
-                  </span>`
-                    : ""
-                }
-               <span class="version-badge ${versionBadgeModLoader(lastProfile.loader)}">
-                <i class="${MODLOADER_ICON_NAME[lastProfile.name.match(/^[^\s]+/)[0]]}"></i>
-                ${escapeHtml(lastProfile.name)}
-               </span>
-              </h3>
-            </div>
-            <button id="play-main-btn" onclick="startGame()">
-              <i id="play-btn-icon" class="fas fa-play"></i>
-              <span id="play-btn-text">${t("common.start")}</span>
-            </button>
-          </div>
-
-          <hr class="preview-divider" />
-
-          ${
-            versionInfo && (versionInfo.features || []).length
-              ? `
-            <div class="feature-grid">
-              ${versionInfo.features
-                .map(
-                  (f) => `
-                <div class="feature-card">
-                  <div class="feature-icon ${versionIconModLoader(lastProfile.loader).bg}">
-                    <i class="fas ${f.icon} ${versionIconModLoader(lastProfile.loader).text} text-sm"></i>
-                  </div>
-                  <p class="feature-text">${f.text}</p>
-                </div>
-              `,
-                )
-                .join("")}
-            </div>
-          `
-              : `
-            <div class="empty-state">
-              <i class="fas fa-circle-info text-2xl"></i>
-              <p class="text-sm">${t("home.noFeatureInfo")}</p>
-            </div>
-          `
-          }
-        `
-            : `
-          <div class="empty-state full">
-            <i class="fas fa-cube text-4xl"></i>
-            <p class="title">${t("home.noProfileTitle")}</p>
-            <p class="desc">${t("home.noProfileDesc")}</p>
-          </div>
-        `
-        }
+      ${
+        modsSectionHtml
+          ? modsSectionHtml
+          : `
+      <div class="empty-state full home-empty-profile">
+        <i class="fas fa-cube text-4xl"></i>
+        <p class="title">${t("home.noProfileTitle")}</p>
+        <p class="desc">${t("home.noProfileDesc")}</p>
       </div>
+      `
+      }
 
     </div>
   `;

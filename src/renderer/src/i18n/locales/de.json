@@ -70,6 +70,8 @@
   "mods.openFolder": "Mods-Ordner öffnen",
   "mods.sectionMods": "Mods",
   "mods.sectionPacks": "Ressourcenpakete",
+  "mods.search": "Nach Namen suchen...",
+  "settings.network.proxyInvalid": "Ungültige Proxy-Adresse (z. B. http://127.0.0.1:8080)",
   "mods.emptyMods": "Noch keine Mods im",
   "mods.emptyPacks": "Noch keine Ressourcenpakete im",
   "mods.toggleOn": "Mod aktivieren",

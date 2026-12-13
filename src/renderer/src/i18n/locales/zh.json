@@ -70,6 +70,8 @@
   "mods.openFolder": "打开模组文件夹",
   "mods.sectionMods": "模组",
   "mods.sectionPacks": "资源包",
+  "mods.search": "按名称搜索...",
+  "settings.network.proxyInvalid": "代理地址无效（例如 http://127.0.0.1:8080）",
   "mods.emptyMods": "此文件夹中暂无模组",
   "mods.emptyPacks": "此文件夹中暂无资源包",
   "mods.toggleOn": "启用模组",

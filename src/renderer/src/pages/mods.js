@@ -15,12 +15,20 @@ function formatSize(bytes) {
 // để tránh phải escape 2 lớp (HTML attribute + JS string literal) dễ sai,
 // ta lưu nó vào data-file và đọc lại bằng dataset thay vì nhúng thẳng vào
 // chuỗi onclick.
+// Chỉ hiện ô tìm kiếm khi danh sách đủ dài.
+const SEARCH_THRESHOLD = 8;
+
+function renderSearch(count) {
+  if (count <= SEARCH_THRESHOLD) return "";
+  return `<input type="search" class="mods-search" placeholder="${escapeHtml(t("mods.search"))}" aria-label="${escapeHtml(t("mods.search"))}" oninput="window.filterModList(this)" />`;
+}
+
 function renderModRow(profileId, mod) {
   const safeName = escapeHtml(mod.name);
   const safeFile = escapeHtml(mod.file);
   const safeVersion = escapeHtml(mod.version);
   return `
-    <div class="mod-row ${mod.enabled ? "" : "disabled"}" data-file="${safeFile}">
+    <div class="mod-row ${mod.enabled ? "" : "disabled"}" data-file="${safeFile}" data-search="${escapeHtml(`${mod.name} ${mod.file}`.toLowerCase())}">
       <div class="mod-info">
         <p class="mod-name">
           ${safeName}
@@ -45,10 +53,10 @@ function renderModRow(profileId, mod) {
 
 function renderPackCard(pack) {
   const icon = pack.icon
-    ? `<img src="${pack.icon}" class="pack-icon" />`
+    ? `<img src="${pack.icon}" class="pack-icon" loading="lazy" decoding="async" />`
     : `<div class="pack-icon-placeholder"><i class="fas fa-image"></i></div>`;
   return `
-    <div class="pack-row">
+    <div class="pack-row" data-search="${escapeHtml(`${pack.file} ${pack.description || ""}`.toLowerCase())}">
       ${icon}
       <div class="pack-info">
         <p class="pack-name">${escapeHtml(pack.file)}</p>
@@ -56,6 +64,31 @@ function renderPackCard(pack) {
       </div>
     </div>
   `;
+}
+
+// Tab đang mở, giữ nguyên khi danh sách được nạp lại hoặc chuyển trang.
+let activeModsTab = "mods";
+
+export function setModsTab(tab) {
+  activeModsTab = tab === "packs" ? "packs" : "mods";
+}
+
+function renderTabButton(id, icon, label, count) {
+  const active = id === activeModsTab;
+  return `
+    <button type="button" role="tab" id="mods-tab-${id}" class="mods-tab ${active ? "active" : ""}" data-tab="${id}" aria-selected="${active}" aria-controls="mods-panel-${id}" onclick="window.switchModsTab('${id}')">
+      <i class="fas ${icon}"></i> ${label}
+      <span class="mods-tab-count">${count}</span>
+    </button>`;
+}
+
+function renderPanel(id, count, listHtml) {
+  const search = renderSearch(count);
+  return `
+    <div class="mods-section" role="tabpanel" id="mods-panel-${id}" data-tab="${id}" aria-labelledby="mods-tab-${id}" ${id === activeModsTab ? "" : "hidden"}>
+      ${search ? `<div class="mods-section-header">${search}</div>` : ""}
+      ${listHtml}
+    </div>`;
 }
 
 export function renderModsBody(profileId, mods, packs) {
@@ -69,23 +102,12 @@ export function renderModsBody(profileId, mods, packs) {
 
   return `
     <div class="mods-sections">
-      <div class="mods-section">
-        <div class="mods-section-header">
-          <p class="mods-section-title">
-            <i class="fas fa-cubes icon-mods"></i> ${t("mods.sectionMods")} (${mods.length})
-          </p>
-        </div>
-        ${modsList}
+      <div class="mods-tabs" role="tablist">
+        ${renderTabButton("mods", "fa-cubes icon-mods", t("mods.sectionMods"), mods.length)}
+        ${renderTabButton("packs", "fa-palette icon-packs", t("mods.sectionPacks"), packs.length)}
       </div>
-
-      <div class="mods-section">
-        <div class="mods-section-header">
-          <p class="mods-section-title">
-            <i class="fas fa-palette icon-packs"></i> ${t("mods.sectionPacks")} (${packs.length})
-          </p>
-        </div>
-        ${packsList}
-      </div>
+      ${renderPanel("mods", mods.length, modsList)}
+      ${renderPanel("packs", packs.length, packsList)}
     </div>
   `;
 }
@@ -131,8 +153,15 @@ export function renderMods(profiles, selectedProfileId, bodyHtml) {
             ${options}
           </select>
           <div id="mods-btn-menu">
+            <button onclick="window.openModrinthBrowserUI('mods','${activeId}')" class="btn-open-mods-folder btn-left-style">Mods</button>
+            <button onclick="window.openModrinthBrowserUI('resourcepacks','${activeId}')" class="btn-open-mods-folder btn-left-style">Resource Packs</button>
+            <!-- NoTested
+            <button onclick="window.openModrinthBrowserUI('modpacks','${activeId}')" class="btn-open-mods-folder btn-right-style">ModPacks</button>
+            -->
+          </div>
+          <div id="mods-btn-menu">
             <button onclick="window.openModsFolderUI('${activeId}')" class="btn-open-mods-folder btn-left-style">
-              <i class="fas fa-folder-open"></i> <!-- ${t("mods.openFolder")} --> Mods
+              <i class="fas fa-folder-open"></i> Mods
             </button>
             <button onclick="window.openResourcePacksFolderUI('${activeId}')" class="btn-open-mods-folder btn-right-style">
               <i class="fas fa-folder-open"></i> Resource Pack
@@ -144,3 +173,54 @@ export function renderMods(profiles, selectedProfileId, bodyHtml) {
     </div>
   `;
 }
+
+// Biến thể toolbar dùng khi nhúng mục Mods vào trang Home — chỉ hiển thị
+// ĐÚNG 1 profile (cấu hình đang chơi gần nhất), khoá cứng dropdown chọn
+// profile (disabled, chỉ 1 <option>) vì ngữ cảnh này không cho phép đổi
+// sang profile khác, và đưa nút "Bắt đầu" vào chung hàng với toolbar.
+//
+// KHÔNG còn hiển thị tiêu đề "Mods & Resource Packs" (mods-header) vì dư
+// thừa khi đã nằm sẵn trên trang Home — thay vào đó hiện badges phiên bản
+// (game version / loader version / tên cấu hình) do home.js tính sẵn và
+// truyền vào qua `badgesHtml`, đặt cùng hàng với toolbar còn lại.
+export function renderModsToolbarLocked(profile, bodyHtml, badgesHtml = "") {
+  if (!profile) return "";
+
+  return `
+    <div class="mods-container mods-embedded">
+      <div class="mods-toolbar">
+        ${badgesHtml ? `<div class="profile-badges-row">${badgesHtml}</div>` : ""}
+
+        <button id="play-main-btn" onclick="startGame()">
+          <i id="play-btn-icon" class="fas fa-play"></i>
+          <span id="play-btn-text">${t("common.start")}</span>
+        </button>
+
+        <select id="mods-profile-select" disabled>
+          <option value="${profile.id}" selected>${escapeHtml(profile.name)} (${profile.loader})</option>
+        </select>
+
+        <div id="mods-btn-menu">
+          <button onclick="window.openModrinthBrowserUI('mods','${profile.id}')" class="btn-open-mods-folder btn-left-style">Mods</button>
+          <button onclick="window.openModrinthBrowserUI('resourcepacks','${profile.id}')" class="btn-open-mods-folder btn-left-style">Resource Packs</button>
+          
+          <!-- NoTested
+          <button onclick="window.openModrinthBrowserUI('modpacks','${profile.id}')" class="btn-open-mods-folder btn-right-style">ModPacks</button>
+          -->
+          </div>
+        <div id="mods-btn-menu">
+          <button onclick="window.openModsFolderUI('${profile.id}')" class="btn-open-mods-folder btn-left-style">
+            <i class="fas fa-folder-open"></i> Mods
+          </button>
+          <button onclick="window.openResourcePacksFolderUI('${profile.id}')" class="btn-open-mods-folder btn-right-style">
+            <i class="fas fa-folder-open"></i> Resource Pack
+          </button>
+        </div>
+      </div>
+
+      <div id="mods-content">${bodyHtml}</div>
+    </div>
+  `;
+}
+
+export default renderMods;

@@ -70,6 +70,8 @@
   "mods.openFolder": "Mở thư mục mods",
   "mods.sectionMods": "Mods",
   "mods.sectionPacks": "Resource Packs",
+  "mods.search": "Tìm theo tên...",
+  "settings.network.proxyInvalid": "Địa chỉ proxy không hợp lệ (ví dụ: http://127.0.0.1:8080)",
   "mods.emptyMods": "Chưa có mod nào trong thư mục",
   "mods.emptyPacks": "Chưa có resource pack nào trong thư mục",
   "mods.toggleOn": "Bật mod",

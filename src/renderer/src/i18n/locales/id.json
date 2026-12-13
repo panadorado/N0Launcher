@@ -70,6 +70,8 @@
   "mods.openFolder": "Buka folder mod",
   "mods.sectionMods": "Mod",
   "mods.sectionPacks": "Resource Pack",
+  "mods.search": "Cari nama...",
+  "settings.network.proxyInvalid": "Alamat proxy tidak valid (contoh: http://127.0.0.1:8080)",
   "mods.emptyMods": "Belum ada mod di",
   "mods.emptyPacks": "Belum ada resource pack di",
   "mods.toggleOn": "Aktifkan mod",

@@ -5,10 +5,18 @@
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import { getPages } from "./pages/index.js";
 import { renderProfileRow, renderEmptyState } from "./pages/version.js";
-import { renderModsBody } from "./pages/mods.js";
+import {
+  renderModsBody,
+  renderModsToolbarLocked,
+  setModsTab,
+} from "./pages/mods.js";
 import { renderAccount, renderSkinCardBody } from "./pages/account.js";
 import { renderNotfound } from "./pages/notfound.js";
-import { typeAccount } from "./pages/home.js";
+import {
+  typeAccount,
+  renderProfileBadges,
+  renderVanillaPanel,
+} from "./pages/home.js";
 import auth from "./components/authUI.js";
 import { recommendRamMB } from "./utils/ram.js";
 import { escapeHtml } from "./utils/html.js";
@@ -18,7 +26,6 @@ import {
 } from "./utils/avatar.js";
 import { t, setLocale, setLauncher } from "./i18n/index.js";
 import { version } from "../../../package.json";
-import { SkinViewer, WalkingAnimation } from "skinview3d";
 
 const {
   loginWithMicrosoftAccount,
@@ -28,6 +35,7 @@ const {
   openMicrosoftLoginPage,
   loginOffline,
   loginWithElyBy,
+  logoutElyby,
   launchGame,
   cancelInstall,
   loadConfig,
@@ -58,6 +66,8 @@ const {
   onUpdateStatus,
   getSkinInfo,
   selectAndUploadSkin,
+  getCachedSkinInfo,
+  modrinth,
 } = window.api;
 
 let currentAccount = null;
@@ -73,14 +83,43 @@ let isLaunching = false;
 let currentAccountSkinData = null;
 let currentAccountSkinDataUuid = null;
 
+// Cache skin (từ launcher_skins.json, KHÔNG gọi API mạng) cho các tài khoản
+// KHÁC tài khoản đang active — dùng để dropdown chuyển tài khoản hiển thị
+// đúng avatar thật của từng tài khoản thay vì luôn dùng ảnh mineskin.eu mặc
+// định. Được nạp sẵn (best-effort, không chặn UI) qua preloadAccountSkinCache().
+let accountSkinCache = {};
+
 function cacheCurrentAccountSkinData(account, skinData) {
   currentAccountSkinData = skinData || null;
   currentAccountSkinDataUuid = account?.uuid || null;
+  if (account?.uuid && skinData) accountSkinCache[account.uuid] = skinData;
 }
 
 function getCachedSkinDataFor(account) {
-  if (!account || account.uuid !== currentAccountSkinDataUuid) return null;
-  return currentAccountSkinData;
+  if (!account) return null;
+  if (account.uuid === currentAccountSkinDataUuid && currentAccountSkinData)
+    return currentAccountSkinData;
+  return accountSkinCache[account.uuid] || null;
+}
+
+// Nạp trước (không fetch mạng, chỉ đọc launcher_skins.json) thông tin skin
+// đã lưu của MỌI tài khoản trong danh sách — trừ tài khoản đang active (đã
+// có sẵn skin "tươi" từ getSkinInfo()). Chạy nền, không await ở nơi gọi, vẽ
+// lại dropdown (nếu đang mở) khi xong.
+async function preloadAccountSkinCache() {
+  const list = Array.isArray(accounts) ? accounts : [];
+  await Promise.all(
+    list.map(async (acc) => {
+      if (!acc?.uuid || acc.uuid === currentAccountSkinDataUuid) return;
+      try {
+        const cached = await getCachedSkinInfo(acc.uuid);
+        if (cached) accountSkinCache[acc.uuid] = cached;
+      } catch (e) {
+        console.error("[preloadAccountSkinCache]", e);
+      }
+    }),
+  );
+  refreshAuthHeader(); // vẽ lại cả nút Auth và dropdown (nếu đang mở)
 }
 
 // Nâng cấp MỌI avatar <img data-skin-url="..."> hiện có trên trang (avatar
@@ -98,6 +137,7 @@ function upgradeAvatarImages(root) {
     if (!skinUrl || img.dataset.skinUpgraded === skinUrl) return;
     getSkinAvatarDataUrl(skinUrl, 96)
       .then((dataUrl) => {
+        if (img.dataset.skinUrl !== skinUrl) return;
         img.src = dataUrl;
         img.dataset.skinUpgraded = skinUrl;
       })
@@ -125,6 +165,19 @@ function upsertAccountAndActivate(account) {
   config.lastAccount = account; // tương thích ngược cho bản cũ hơn
   accounts = config.accounts;
   currentAccount = account;
+  loadSkinForNewAccount(account);
+}
+
+async function loadSkinForNewAccount(account) {
+  if (accountSkinCache[account.uuid]) return;
+  try {
+    const skinData = await getSkinInfo(account);
+    if (!skinData) return;
+    accountSkinCache[account.uuid] = skinData;
+    refreshAuthHeader();
+  } catch (e) {
+    console.error("[loadSkinForNewAccount]", e);
+  }
 }
 
 function closeAccountMenu() {
@@ -162,10 +215,12 @@ function renderAccountMenu() {
     ? list
         .map((acc) => {
           const isActive = currentAccount?.uuid === acc.uuid;
-          // Chỉ tài khoản đang active mới có sẵn skin đã fetch (trang
-          // Account) để đồng bộ avatar thật; các tài khoản khác dùng avatar
-          // mineskin.eu tra theo tên (hoặc Steve nếu Offline) làm fallback.
-          const skinDataForAcc = isActive ? getCachedSkinDataFor(acc) : null;
+          // getCachedSkinDataFor() tự trả đúng data cho từng trường hợp:
+          // tài khoản active dùng skin vừa fetch "tươi" (trang Account),
+          // tài khoản khác dùng bản cache đã lưu trong launcher_skins.json
+          // (đọc file, không gọi API) — cả 2 đều cho avatar thật thay vì
+          // luôn rơi về mineskin.eu mặc định như trước đây.
+          const skinDataForAcc = getCachedSkinDataFor(acc);
           const avatarUrl = getAccountAvatarFallbackUrl(
             acc,
             skinDataForAcc,
@@ -220,7 +275,7 @@ function refreshAuthHeader() {
 
   if (currentAccount) {
     try {
-      authIcon.className = "";
+      authIcon.style.display = "none";
       authBtn.classList.remove("mode-login");
       authBtn.classList.add("mode-logout");
       // Avatar đồng bộ với dropdown chuyển tài khoản/trang Account: hiện
@@ -244,11 +299,18 @@ function refreshAuthHeader() {
     }
   } else {
     authIcon.className = "fas fa-user";
+    authIcon.style.display = "flex";
     authBtn.classList.remove("mode-logout");
     authBtn.classList.add("mode-login");
     authText.innerHTML = t("common.login");
     authBtn.onclick = () => showPage("login");
   }
+
+  // Giả sử bạn có biến currentPage ở đâu đó
+  const isAuthPage = ["login", "account"].includes(currentPageName);
+
+  if (isAuthPage) authBtn.classList.add("active");
+  else authBtn.classList.remove("active");
 
   // Nút mũi tên chỉ hiện khi có ít nhất 1 tài khoản đã lưu — kể cả khi chưa
   // đăng nhập (vd vừa "Đăng xuất" nhưng vẫn còn tài khoản khác trong danh
@@ -288,11 +350,16 @@ window.removeAccountUI = async function (uuid, event) {
   if (!confirm(t("account.menu.confirmRemove", { name: target.name }))) return;
 
   if (target.meta?.type === "msa" && currentAccount?.uuid === uuid) {
-    // Chỉ xoá cache MSA thật sự khi xoá đúng tài khoản Microsoft đang dùng —
-    // cache của prismarine-auth dùng chung 1 key nên không tách theo từng
-    // tài khoản Microsoft được (giới hạn của thư viện).
     try {
-      await logoutMicrosoft();
+      await logoutMicrosoft(uuid, target.meta?.provider);
+    } catch (e) {
+      console.error("[removeAccountUI]", e);
+    }
+  }
+
+  if (target.meta?.type === "elyby" && currentAccount?.uuid === uuid) {
+    try {
+      await logoutElyby(uuid);
     } catch (e) {
       console.error("[removeAccountUI]", e);
     }
@@ -498,18 +565,9 @@ function showProgress(label, percent) {
   if (labelEl) labelEl.textContent = label;
   const clamped = Math.max(0, Math.min(100, percent ?? 0));
   if (percentEl) percentEl.textContent = clamped + "%";
-  // ĐÃ ĐỔI: vòng tròn tiến trình trước đây vẽ bằng CSS conic-gradient +
-  // mask, nhưng bị vỡ hình (méo, không phải hình tròn đều) trên Electron
-  // khi kết hợp cùng animation + backdrop-filter. Giờ chuyển sang SVG
-  // <circle> với stroke-dasharray/stroke-dashoffset — cách vẽ vòng tròn
-  // tiến trình chuẩn, luôn hiển thị đúng trên mọi engine render.
   if (fillEl) {
-    const radius = 27; // phải khớp với thuộc tính r trong index.html
-    const circumference = 2 * Math.PI * radius;
-    const offset = circumference - (clamped / 100) * circumference;
-    fillEl.style.strokeDasharray = `${circumference}`;
-    fillEl.style.strokeDashoffset = `${offset}`;
-    fillEl.style.width = clamped + "%"; // giữ lại để tương thích ngược, không còn tác dụng thị giác
+    fillEl.style.width = clamped + "%";
+    fillEl.parentElement?.setAttribute("aria-valuenow", String(clamped));
   }
 }
 
@@ -571,13 +629,16 @@ let currentPageName = "home";
 
 window.showPage = async function (page) {
   currentPageName = page;
-  document
-    .querySelectorAll(".nav-btn")
-    .forEach((b) => b.classList.remove("active"));
-  const activeBtn = Array.from(document.querySelectorAll(".nav-btn")).find(
-    (btn) => btn.getAttribute("onclick")?.includes(page),
+  const authBtn = document.querySelector("#auth-btn");
+  const navBtn = document.querySelectorAll(".nav-btn");
+  navBtn.forEach((b) => b.classList.remove("active"));
+  const activeBtn = Array.from(navBtn).find((btn) =>
+    btn.getAttribute("onclick")?.includes(page),
   );
-  if (activeBtn) activeBtn.classList.add("active");
+  if (activeBtn) {
+    authBtn.classList.remove("active");
+    activeBtn.classList.add("active");
+  }
 
   const content = document.getElementById("content");
   const renderPage = getPages(page);
@@ -595,12 +656,28 @@ window.showPage = async function (page) {
   switch (page) {
     case "home": {
       profilesCache = await listProfiles();
-      content.innerHTML = await renderPage(
-        currentAccount,
-        config,
-        getVersionList,
-        findLastProfile(),
-      );
+      // Cùng quy tắc chọn với startGame(): cấu hình gần nhất, nếu không có
+      // thì cấu hình đầu tiên.
+      const lastProfile = findLastProfile() || profilesCache[0] || null;
+
+      // Vanilla: badges + nút Bắt đầu. Modded: thêm khối Mods & Resource Pack,
+      // dropdown bị khoá (muốn đổi cấu hình thì qua trang "Phiên bản").
+      let profileSectionHtml = "";
+      if (lastProfile?.loader === "vanilla") {
+        profileSectionHtml = renderVanillaPanel(lastProfile);
+      } else if (lastProfile) {
+        profileSectionHtml = renderModsToolbarLocked(
+          lastProfile,
+          renderModsLoading(),
+          renderProfileBadges(lastProfile),
+        );
+      }
+
+      content.innerHTML = await renderPage(currentAccount, profileSectionHtml);
+      // Quay lại trang chủ giữa lúc đang tải: giữ nút ở chế độ "Dừng tải".
+      if (isLaunching) setPlayButtonMode("cancel");
+      if (lastProfile && lastProfile.loader !== "vanilla")
+        reloadModsBody(lastProfile.id); // không await: trang hiện ngay
       break;
     }
     case "versions": {
@@ -631,15 +708,12 @@ window.showPage = async function (page) {
         modded.some((p) => p.id === config.lastProfileId)
           ? config.lastProfileId
           : modded[0]?.id || null;
-      let bodyHtml = "";
-      if (preferredId) {
-        const [mods, packs] = await Promise.all([
-          listMods(preferredId),
-          listResourcePacks(preferredId),
-        ]);
-        bodyHtml = renderModsBody(preferredId, mods, packs);
-      }
-      content.innerHTML = renderPage(profilesCache, preferredId, bodyHtml);
+      content.innerHTML = renderPage(
+        profilesCache,
+        preferredId,
+        preferredId ? renderModsLoading() : "",
+      );
+      if (preferredId) reloadModsBody(preferredId);
       break;
     }
     case "account": {
@@ -647,15 +721,21 @@ window.showPage = async function (page) {
       // pattern với "mods" ở trên (renderModsBody nhận sẵn mods/packs thay
       // vì tự gọi IPC bên trong module render thuần).
       let skinData = null;
-      if (currentAccount) {
+      const account = currentAccount;
+      // true nếu người dùng đã đổi tài khoản/trang trong lúc đang chờ
+      const isStale = () =>
+        currentPageName !== "account" || currentAccount?.uuid !== account?.uuid;
+      if (account) {
         try {
-          currentAccount = await window.api.refreshAccount(currentAccount);
-          upsertAccountAndActivate(currentAccount);
+          const refreshed = await window.api.refreshAccount(account);
+          if (isStale()) return;
+          upsertAccountAndActivate(refreshed);
           await saveConfig(config);
-          skinData = await getSkinInfo(currentAccount);
+          skinData = await getSkinInfo(refreshed);
         } catch (e) {
           console.error("[showPage:account] getSkinInfo", e);
         }
+        if (isStale()) return;
       }
       cacheCurrentAccountSkinData(currentAccount, skinData);
       content.innerHTML = renderAccount(currentAccount, skinData);
@@ -845,7 +925,9 @@ window.toggleProfileMenu = function (id) {
   menuEl?.closest(".profile-row")?.classList.toggle("menu-open", !!isShowing);
 };
 
-window.deleteProfileUI = async function (id) {
+window.deleteProfileUI = async function (version, id) {
+  if (!confirm(`Xoá version "${version}"? Hành động này không thể hoàn tác.`))
+    return;
   await deleteProfile(id);
   // Đồng bộ lại bản sao config trong renderer (main process vừa tự sửa file
   // config khi xoá cấu hình) để các lần saveConfig(config) sau này (đổi
@@ -898,14 +980,22 @@ window.switchProfileTab = function (loader) {
   if (loader === "fabric") window.ensureFabricMcOptions();
 };
 
-async function ensureGameVersionsLoaded() {
-  if (gameVersionsCache) return gameVersionsCache;
-  const all = await getGameVersions();
-  gameVersionsCache = {
-    release: all.filter((v) => v.type === "release").map((v) => v.id),
-    snapshot: all.filter((v) => v.type === "snapshot").map((v) => v.id),
-  };
-  return gameVersionsCache;
+let gameVersionsPromise = null;
+
+function ensureGameVersionsLoaded() {
+  gameVersionsPromise ||= getGameVersions()
+    .then((all) => {
+      gameVersionsCache = {
+        release: all.filter((v) => v.type === "release").map((v) => v.id),
+        snapshot: all.filter((v) => v.type === "snapshot").map((v) => v.id),
+      };
+      return gameVersionsCache;
+    })
+    .catch((e) => {
+      gameVersionsPromise = null; // cho phép thử lại lần sau
+      throw e;
+    });
+  return gameVersionsPromise;
 }
 
 window.reloadVanillaVersions = async function () {
@@ -913,7 +1003,15 @@ window.reloadVanillaVersions = async function () {
   if (!select) return;
   select.innerHTML = `<option>${t("profileModal.loading")}</option>`;
 
-  const versions = await ensureGameVersionsLoaded();
+  let versions;
+  try {
+    versions = await ensureGameVersionsLoaded();
+  } catch (e) {
+    console.error("[reloadVanillaVersions]", e);
+    select.innerHTML = `<option value="">${t("profileModal.noMatchingVersion")}</option>`;
+    showNewProfileError(e?.message || t("profileModal.unknownReason"));
+    return;
+  }
   const showRelease =
     document.getElementById("vanilla-show-release")?.checked ?? true;
   const showSnapshot =
@@ -1183,34 +1281,97 @@ window.cancelDownload = async function () {
   }
 };
 
-// Lưu settings
-window.saveSettings = async function () {
-  config = await loadConfig();
-  config.root = document.getElementById("root-path").value;
-  config.memory.max = parseInt(document.getElementById("ram-max").value);
+// ---- Cài đặt: tự lưu khi người dùng thao tác ----
+const AUTOSAVE_IDS = [
+  "ram-max",
+  "auto-ram-recommend",
+  "use-mirror",
+  "proxy-url",
+  "update-check-startup",
+];
+let settingsSaveChain = Promise.resolve(); // ghi lần lượt, không chồng nhau
+let settingsToastTimer = null;
+let proxyTimer = null;
 
-  config.autoRecommendRam =
-    document.getElementById("auto-ram-recommend")?.checked ?? false;
-
-  config.network = config.network || {};
-  config.network.useMirror =
-    document.getElementById("use-mirror")?.checked ?? true;
-  config.network.proxy = (
-    document.getElementById("proxy-url")?.value || ""
-  ).trim();
-
-  config.updateCheck = config.updateCheck || {};
-  config.updateCheck.checkOnStartup =
-    document.getElementById("update-check-startup")?.checked ?? true;
-
-  await saveConfig(config);
-
-  const toast = document.getElementById("settings-toast");
-  if (toast) {
-    toast.classList.add("show");
-    setTimeout(() => toast.classList.remove("show"), 2000);
+// null = đang nhập dở/không hợp lệ -> giữ giá trị proxy đã lưu.
+function parseProxy(value) {
+  const proxy = value.trim();
+  if (!proxy) return "";
+  try {
+    const url = new URL(proxy);
+    return /^https?:$/.test(url.protocol) && url.hostname ? proxy : null;
+  } catch {
+    return null;
   }
+}
+
+function showSettingsSaved() {
+  const toast = document.getElementById("settings-toast");
+  if (!toast) return;
+  toast.classList.add("show");
+  clearTimeout(settingsToastTimer);
+  settingsToastTimer = setTimeout(() => toast.classList.remove("show"), 2000);
+}
+
+window.saveSettings = function () {
+  const el = (id) => document.getElementById(id);
+  if (!el("root-path")) return settingsSaveChain; // đã rời trang Cài đặt
+
+  // Đọc giá trị NGAY, vì trang có thể bị thay trong lúc đang chờ IPC.
+  const values = {
+    root: el("root-path").value,
+    ramMax: parseInt(el("ram-max").value, 10),
+    autoRam: el("auto-ram-recommend")?.checked ?? false,
+    useMirror: el("use-mirror")?.checked ?? true,
+    proxy: parseProxy(el("proxy-url")?.value || ""),
+    checkOnStartup: el("update-check-startup")?.checked ?? true,
+  };
+
+  settingsSaveChain = settingsSaveChain
+    .then(async () => {
+      config = await loadConfig();
+      config.root = values.root;
+      // Đang bật tự đề xuất RAM thì giữ nguyên mức người dùng đã chọn tay.
+      if (!values.autoRam) config.memory.max = values.ramMax;
+      config.autoRecommendRam = values.autoRam;
+      config.network = config.network || {};
+      config.network.useMirror = values.useMirror;
+      if (values.proxy !== null) config.network.proxy = values.proxy;
+      config.updateCheck = config.updateCheck || {};
+      config.updateCheck.checkOnStartup = values.checkOnStartup;
+      if ((await saveConfig(config)) === false)
+        throw new Error(t("common.unknownError"));
+      showSettingsSaved();
+    })
+    .catch((e) => {
+      console.error("[saveSettings]", e);
+      window.appDialog({ type: "error", message: e?.message || String(e) });
+    });
+  return settingsSaveChain;
 };
+
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!AUTOSAVE_IDS.includes(input.id)) return;
+  if (input.id === "proxy-url") {
+    clearTimeout(proxyTimer);
+    input.setCustomValidity(
+      parseProxy(input.value) === null
+        ? t("settings.network.proxyInvalid")
+        : "",
+    );
+    input.reportValidity();
+  }
+  window.saveSettings();
+});
+
+// Proxy: lưu sau khi ngừng gõ, phòng trường hợp đóng app khi chưa rời ô.
+document.addEventListener("input", (event) => {
+  if (event.target.id !== "proxy-url") return;
+  event.target.setCustomValidity("");
+  clearTimeout(proxyTimer);
+  proxyTimer = setTimeout(() => window.saveSettings(), 800);
+});
 
 window.toggleAutoRam = function () {
   const checkbox = document.getElementById("auto-ram-recommend");
@@ -1283,14 +1444,68 @@ window.checkMirrorsStatus = async function () {
 // @xmcl/resourcepack để đọc metadata trực tiếp từ file .jar/.zip, xem
 // src/core/mods.js. Chỉ refresh lại phần #mods-content (không dựng lại cả
 // trang) sau khi bật/tắt/xoá, để giữ nguyên lựa chọn dropdown của người dùng.
+window.switchModsTab = function (tab) {
+  setModsTab(tab);
+  document.querySelectorAll("#mods-content .mods-tab").forEach((btn) => {
+    const active = btn.dataset.tab === tab;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  document.querySelectorAll("#mods-content .mods-section").forEach((panel) => {
+    panel.hidden = panel.dataset.tab !== tab;
+  });
+};
+
+window.filterModList = function (input) {
+  const query = input.value.trim().toLowerCase();
+  input
+    .closest(".mods-section")
+    ?.querySelectorAll("[data-search]")
+    .forEach((row) => {
+      row.hidden = !row.dataset.search.includes(query);
+    });
+};
+
+function renderModsLoading() {
+  return `<p class="mods-empty-text"><i class="fas fa-spinner fa-spin"></i> ${escapeHtml(t("profileModal.loading"))}</p>`;
+}
+
+// Chỉ kết quả của lần nạp mới nhất được vẽ (tránh đổi cấu hình nhanh thì danh
+// sách cũ về sau ghi đè danh sách mới).
+let modsLoadSeq = 0;
+
 async function reloadModsBody(profileId) {
   const box = document.getElementById("mods-content");
   if (!box) return;
-  const [mods, packs] = await Promise.all([
-    listMods(profileId),
-    listResourcePacks(profileId),
-  ]);
+  const seq = ++modsLoadSeq;
+  let mods;
+  let packs;
+  try {
+    [mods, packs] = await Promise.all([
+      listMods(profileId),
+      listResourcePacks(profileId),
+    ]);
+  } catch (e) {
+    console.error("[reloadModsBody]", e);
+    if (seq === modsLoadSeq)
+      box.innerHTML = `<p class="mods-empty-text">${escapeHtml(e?.message || t("common.unknownError"))}</p>`;
+    return;
+  }
+  if (seq !== modsLoadSeq || !box.isConnected) return;
+  // Giữ nguyên từ khoá tìm kiếm và vị trí cuộn của từng danh sách.
+  const state = [...box.querySelectorAll(".mods-section")].map((el) => ({
+    query: el.querySelector(".mods-search")?.value || "",
+    scrollTop: el.scrollTop,
+  }));
   box.innerHTML = renderModsBody(profileId, mods, packs);
+  box.querySelectorAll(".mods-section").forEach((el, i) => {
+    const input = el.querySelector(".mods-search");
+    if (input && state[i]?.query) {
+      input.value = state[i].query;
+      window.filterModList(input);
+    }
+    el.scrollTop = state[i]?.scrollTop || 0;
+  });
 }
 
 window.onModsProfileChange = async function (profileId) {
@@ -1304,15 +1519,36 @@ window.onModsProfileChange = async function (profileId) {
       "onclick",
       `window.openModsFolderUI('${profileId}')`,
     );
+
+  // Đồng bộ thư mục đích tải mod nếu popup Modrinth đang mở sẵn
+  try {
+    await modrinth.setActiveProfile({ profileId });
+  } catch (e) {
+    console.error("[onModsProfileChange] setActiveProfile", e);
+  }
+
   await reloadModsBody(profileId);
 };
 
 window.toggleModUI = async function (profileId, file, enabled) {
+  const row = [...document.querySelectorAll("#mods-content .mod-row")].find(
+    (el) => el.dataset.file === file,
+  );
+  const input = row?.querySelector("input[type=checkbox]");
+  if (input) input.disabled = true; // chặn bấm dồn khi đang đổi tên file
   try {
-    await setModEnabled(profileId, file, enabled);
+    const result = await setModEnabled(profileId, file, enabled);
+    if (!row) return await reloadModsBody(profileId);
+    row.dataset.file = result.file;
+    row.classList.toggle("disabled", !enabled);
+    const label = row.querySelector(".mod-toggle");
+    if (label) label.title = enabled ? t("mods.toggleOff") : t("mods.toggleOn");
+    const fileEl = row.querySelector(".mod-file");
+    if (fileEl)
+      fileEl.textContent = fileEl.textContent.replace(file, result.file);
+    if (input) input.disabled = false;
   } catch (e) {
     window.appDialog({ type: "error", message: e });
-  } finally {
     await reloadModsBody(profileId);
   }
 };
@@ -1341,6 +1577,7 @@ window.chooseGameFolder = async function () {
   if (!dir) return;
   const input = document.getElementById("root-path");
   if (input) input.value = dir;
+  await window.saveSettings();
 };
 
 function showMsaModal() {
@@ -1489,7 +1726,15 @@ window.logout = async function () {
   // mã mới.
   if (currentAccount?.meta?.type === "msa") {
     try {
-      await logoutMicrosoft();
+      await logoutMicrosoft(currentAccount.uuid, currentAccount.meta?.provider);
+    } catch (e) {
+      console.error("[logout]", e);
+    }
+  }
+
+  if (currentAccount?.meta?.type === "elyby") {
+    try {
+      await logoutElyby(currentAccount.uuid);
     } catch (e) {
       console.error("[logout]", e);
     }
@@ -1550,80 +1795,6 @@ window.changeLauncherOption = async function (launch) {
 };
 
 // ===================== Trang Tài khoản: xem / đổi skin =====================
-// Vẽ preview 2D mặt trước từ texture skin gốc (ảnh 64x64, hoặc 64x32 kiểu
-// cũ) lên <canvas> — cắt-dán đúng các vùng UV mặt trước (đầu, thân, 2 tay,
-// 2 chân) kèm lớp overlay (mũ/áo khoác/tay áo/ống quần), không cần thư viện
-// render 3D nào. Với skin định dạng cũ (64x32) không có vùng riêng cho tay/
-// chân trái, nên lật ngang bản tay/chân phải để dùng tạm — đủ để xem trước,
-// không cần chính xác tuyệt đối.
-// function drawSkinFront(canvas, img, variant) {
-//   const armW = variant === "slim" ? 3 : 4;
-//   const legW = 4;
-//   const SCALE = 8;
-//   const totalW = armW * 2 + 8;
-//   const totalH = 32;
-//   canvas.width = totalW * SCALE;
-//   canvas.height = totalH * SCALE;
-
-//   const ctx = canvas.getContext("2d");
-//   ctx.imageSmoothingEnabled = false;
-//   ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-//   const isNewFormat = img.naturalHeight >= 64;
-//   const draw = (sx, sy, sw, sh, dx, dy, dw, dh) =>
-//     ctx.drawImage(
-//       img,
-//       sx,
-//       sy,
-//       sw,
-//       sh,
-//       dx * SCALE,
-//       dy * SCALE,
-//       dw * SCALE,
-//       dh * SCALE,
-//     );
-
-//   // Đầu (lớp da + lớp mũ overlay)
-//   draw(8, 8, 8, 8, armW, 0, 8, 8);
-//   draw(40, 8, 8, 8, armW, 0, 8, 8);
-
-//   // Thân (lớp da + lớp áo khoác overlay)
-//   draw(20, 20, 8, 12, armW, 8, 8, 12);
-//   draw(20, 36, 8, 12, armW, 8, 8, 12);
-
-//   // Tay phải (lớp da + lớp tay áo overlay)
-//   draw(44, 20, armW, 12, 0, 8, armW, 12);
-//   draw(44, 36, armW, 12, 0, 8, armW, 12);
-
-//   // Tay trái
-//   if (isNewFormat) {
-//     draw(36, 52, armW, 12, armW + 8, 8, armW, 12);
-//     draw(52, 52, armW, 12, armW + 8, 8, armW, 12);
-//   } else {
-//     ctx.save();
-//     ctx.translate((armW * 2 + 8) * SCALE, 0);
-//     ctx.scale(-1, 1);
-//     draw(44, 20, armW, 12, 0, 8, armW, 12);
-//     ctx.restore();
-//   }
-
-//   // Chân phải (lớp da + lớp ống quần overlay)
-//   draw(4, 20, legW, 12, armW, 20, legW, 12);
-//   draw(4, 36, legW, 12, armW, 20, legW, 12);
-
-//   // Chân trái
-//   if (isNewFormat) {
-//     draw(20, 52, legW, 12, armW + legW, 20, legW, 12);
-//     draw(4, 52, legW, 12, armW + legW, 20, legW, 12);
-//   } else {
-//     ctx.save();
-//     ctx.translate((armW + legW * 2) * SCALE, 0);
-//     ctx.scale(-1, 1);
-//     draw(4, 20, legW, 12, armW, 20, legW, 12);
-//     ctx.restore();
-//   }
-// }
-
 // Gọi lại sau mỗi lần đổ HTML có chứa canvas.skin-preview-canvas (render lần
 // đầu trang Account, hoặc sau khi refresh #skin-card-body ở dưới).
 // Lưu các viewer theo từng container để có thể dispose sau này
@@ -1631,53 +1802,119 @@ window.changeLauncherOption = async function (launch) {
 // Gọi lại sau mỗi lần đổ HTML có chứa .skin-preview-3d
 // (render lần đầu trang Account, hoặc sau khi refresh #skin-card-body)
 //
+function isWebGLAvailable() {
+  try {
+    const canvas = document.createElement("canvas");
+    return !!(
+      window.WebGLRenderingContext &&
+      (canvas.getContext("webgl") || canvas.getContext("experimental-webgl"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 const viewers = new Map();
-window.initSkinPreview = function () {
+window.initSkinPreview = async function () {
+  if (!document.querySelector(".skin-preview-3d[data-skin-url]")) return;
+  // Chỉ nạp three.js khi thật sự cần xem skin 3D, để launcher mở nhanh hơn.
+  const { SkinViewer, WalkingAnimation } = await import("skinview3d");
   document
     .querySelectorAll(".skin-preview-3d[data-skin-url]")
     .forEach((container) => {
       const url = container.dataset.skinUrl;
-      const model = container.dataset.model || "default"; // "default" | "slim"
+      const model = container.dataset.model || "default";
       if (!url) return;
 
-      // Nếu đã có viewer cũ ở container này thì hủy trước
+      // Hủy viewer cũ nếu có
       if (viewers.has(container)) {
-        viewers.get(container).dispose();
+        try {
+          const old = viewers.get(container);
+          old.viewer?.dispose?.();
+          old.observer?.disconnect?.();
+        } catch (e) {}
         viewers.delete(container);
       }
 
-      // Xóa nội dung cũ (nếu có)
       container.innerHTML = "";
 
-      const viewer = new SkinViewer({
-        width: container.clientWidth || 220,
-        height: container.clientHeight || 320,
-        skin: url,
-        model: model === "slim" ? "slim" : "default",
-      });
+      const createViewer = () => {
+        const width = container.clientWidth;
+        const height = container.clientHeight;
 
-      container.appendChild(viewer.canvas);
-
-      // Animation
-      viewer.animation = new WalkingAnimation();
-      viewer.animation.speed = 0.6;
-
-      // Cho phép xoay + zoom
-      viewer.controls.enableRotate = true;
-      viewer.controls.enableZoom = true;
-      viewer.controls.enablePan = false;
-
-      // Lưu lại để dispose sau
-      viewers.set(container, viewer);
-
-      // Tự resize khi container thay đổi kích thước
-      const resizeObserver = new ResizeObserver(() => {
-        if (viewer && container) {
-          viewer.width = container.clientWidth;
-          viewer.height = container.clientHeight;
+        // Chưa có kích thước → đợi layout
+        if (width === 0 || height === 0) {
+          requestAnimationFrame(createViewer);
+          return;
         }
-      });
-      resizeObserver.observe(container);
+
+        // Kiểm tra WebGL trước
+        if (!isWebGLAvailable()) {
+          container.innerHTML = `
+          <div class="skin-preview-fallback">
+            <img src="${url}" alt="Skin" style="image-rendering: pixelated; max-width: 120px;" />
+            <p>Xem trước 3D không khả dụng</p>
+          </div>
+        `;
+          return;
+        }
+
+        try {
+          const viewer = new SkinViewer({
+            width,
+            height,
+            skin: url,
+            model: model === "slim" ? "slim" : "default",
+          });
+
+          container.appendChild(viewer.canvas);
+
+          // Animation
+          viewer.animation = new WalkingAnimation();
+          viewer.animation.speed = 0.6;
+
+          // Controls
+          viewer.controls.enableRotate = true;
+          viewer.controls.enableZoom = true;
+          viewer.controls.enablePan = false;
+
+          // Resize an toàn
+          const observer = new ResizeObserver(() => {
+            if (
+              viewer &&
+              container.clientWidth > 0 &&
+              container.clientHeight > 0
+            ) {
+              viewer.width = container.clientWidth;
+              viewer.height = container.clientHeight;
+            }
+          });
+          observer.observe(container);
+
+          // Lưu lại để dispose sau
+          viewers.set(container, { viewer, observer });
+        } catch (err) {
+          console.warn(
+            "[SkinViewer] WebGL không khả dụng, dùng fallback 2D:",
+            err.message,
+          );
+
+          // Fallback khi WebGL bị lỗi (Linux VMware, máy yếu...)
+          container.innerHTML = `
+            <div class="skin-preview-fallback">
+              <img 
+                src="${url}" 
+                alt="Skin Preview" 
+                style="image-rendering: pixelated; max-width: 140px; max-height: 280px;"
+              />
+              <p>Xem trước 3D không khả dụng</p>
+            </div>
+          `;
+        }
+      };
+
+      // Đợi 1 frame để layout ổn định
+      requestAnimationFrame(createViewer);
     });
 };
 
@@ -1739,15 +1976,17 @@ window.uploadSkinUI = async function (variant) {
 window.reloadAccountSkin = async function () {
   const box = document.getElementById("skin-card-body");
   if (!box || !currentAccount) return;
+  const account = currentAccount;
   let skinData = null;
   try {
-    skinData = await getSkinInfo(currentAccount);
+    skinData = await getSkinInfo(account);
   } catch (e) {
     console.error("[reloadAccountSkin]", e);
   }
-  box.innerHTML = renderSkinCardBody(currentAccount, skinData);
+  if (currentAccount?.uuid !== account.uuid) return;
+  box.innerHTML = renderSkinCardBody(account, skinData);
   window.initSkinPreview?.();
-  cacheCurrentAccountSkinData(currentAccount, skinData);
+  cacheCurrentAccountSkinData(account, skinData);
 
   // Avatar tóm tắt ở đầu trang nằm NGOÀI #skin-card-body nên không tự refresh
   // theo — cập nhật data-skin-url sang skin mới rồi nâng cấp lại avatar.
@@ -1762,7 +2001,121 @@ window.reloadAccountSkin = async function () {
   refreshAuthHeader();
 };
 
-// Khởi động
+// ============== Modrinth ====================
+// Thanh tiến trình RIÊNG cho tải mod/resourcepack/modpack từ popup Modrinth
+// — tách khỏi #progress-container (dùng cho launch game) để tránh xung đột
+// nếu người dùng vừa tải mod vừa bấm Chơi cùng lúc.
+function showModDownloadProgress(data) {
+  let bar = document.getElementById("mod-download-toast");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "mod-download-toast";
+    bar.className = "mod-download-toast";
+    document.body.appendChild(bar);
+  }
+  const pct = data.percent >= 0 ? `${data.percent}%` : "…";
+  bar.innerHTML = `
+    <div class="mod-download-toast-row">
+      <i class="fas fa-download"></i>
+      <span class="mod-download-toast-name">${escapeHtml(data.filename)}</span>
+      <span class="mod-download-toast-pct">${pct}</span>
+    </div>
+    <div class="mod-download-toast-track">
+      <div class="mod-download-toast-fill" style="width:${data.percent >= 0 ? data.percent : 100}%"></div>
+    </div>
+  `;
+  bar.classList.add("show");
+}
+
+function hideModDownloadProgress() {
+  document.getElementById("mod-download-toast")?.classList.remove("show");
+}
+
+modrinth.onDownloadProgress((data) => {
+  showModDownloadProgress(data);
+});
+
+window.openModrinthBrowserUI = async function (slugName, profileId) {
+  const profile = profilesCache.find((p) => p.id === profileId);
+  if (!profile) return;
+
+  await modrinth.openBrowser({
+    slugName: slugName,
+    profileId: profile.id,
+    mcVersion: profile.gameVersion,
+    loader: profile.loader?.toLowerCase(),
+  });
+};
+
+modrinth.onInstalled(({ filename, type }) => {
+  hideModDownloadProgress();
+  const label =
+    type === "mod"
+      ? "mod"
+      : type === "resourcepack"
+        ? "resource pack"
+        : "modpack";
+  const toast = document.getElementById("settings-toast");
+  if (toast) {
+    const textEl = toast.querySelector("span") || toast;
+    textEl.textContent = `Đã tải ${label}: ${filename}`;
+    toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 2500);
+  }
+  // Chỉ mod/resourcepack mới cần refresh danh sách đang hiển thị trên trang Mods
+  if (type === "mod" || type === "resourcepack") {
+    reloadModsBody(config.lastProfileId);
+  }
+});
+
+modrinth.onInstallFailed(({ filename }) => {
+  hideModDownloadProgress(); // ĐỪNG quên dòng này ở nhánh lỗi
+  window.appDialog({ type: "error", message: `Tải "${filename}" thất bại` });
+});
+
+modrinth.onInstallNote(({ message }) => {
+  window.appDialog({ type: "info", title: "Modpack", message });
+});
+
+modrinth.onModpackProgress((stage) => {
+  showModDownloadProgress({
+    filename: stage.label,
+    percent: stage.percent ?? -1,
+  });
+});
+
+modrinth.onModpackInstalled(async ({ profileId, profileName, failedFiles }) => {
+  hideModDownloadProgress();
+  config = await loadConfig(); // nạp lại config — installMrpack đã thêm profile mới
+  profilesCache = await listProfiles();
+
+  const warn = failedFiles
+    ? ` (${failedFiles} file tải thất bại, kiểm tra lại sau)`
+    : "";
+  const proceed = await window.appDialog({
+    type: "success",
+    title: "Đã cài modpack",
+    message: `Modpack "${profileName}" đã sẵn sàng${warn}. Chuyển sang chơi ngay?`,
+    confirmText: "Chơi ngay",
+    cancelText: "Để sau",
+    type: "confirm",
+  });
+
+  if (proceed) {
+    hideModDownloadProgress();
+    config.lastProfileId = profileId;
+    await saveConfig(config);
+    showPage("home");
+  }
+});
+
+modrinth.onModpackFailed(({ message }) => {
+  hideModDownloadProgress();
+  window.appDialog({ type: "error", title: "Cài modpack thất bại", message });
+});
+
+// ========================================================================
+// =================== Khởi động
 (async function init() {
   const versionLauncher = document.querySelector(".version");
   versionLauncher.innerHTML = `v${version}`;
@@ -1779,5 +2132,6 @@ window.reloadAccountSkin = async function () {
     null;
 
   profilesCache = await listProfiles();
+  preloadAccountSkinCache(); // chạy nền, không chặn màn hình đầu tiên
   showPage("home");
 })();

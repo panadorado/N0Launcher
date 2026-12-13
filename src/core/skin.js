@@ -1,10 +1,19 @@
+const { app } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const { dialog } = require("electron");
 const { t, currentLocale } = require("../i18n");
+const logger = require("../utils/logger");
 
 const apiMoJang = require("../services/apiMoJang");
 const apiElyBy = require("../services/apiElyBy");
+
+const userDataDir = app.getPath("userData");
+const configPath = path.join(
+  userDataDir,
+  "../.minecraft",
+  "launcher_skins.json",
+);
 
 const MSG_LABEL = [
   t("auth.loginRequire", currentLocale()),
@@ -45,6 +54,146 @@ function defaultVariantForUuid(uuid) {
   }
 }
 
+// ─── Store skin theo từng tài khoản (launcher_skins.json) ─────────────────
+// File này lưu MỘT OBJECT DUY NHẤT được keyed theo uuid tài khoản:
+//   { "<uuid>": { provider, editable, skinUrl, variant, capeUrl, updatedAt } }
+// Trước đây mỗi lần gọi jsonData() sẽ GHI ĐÈ TOÀN BỘ file bằng đúng 1 record
+// phẳng (không có uuid) — nghĩa là xem/lấy skin của tài khoản B sẽ xoá mất
+// dữ liệu vừa lưu của tài khoản A. Toàn bộ phần dưới đây thay bằng đọc/ghi
+// merge theo uuid để nhiều tài khoản cùng tồn tại trong 1 file.
+function readSkinsStore() {
+  try {
+    if (!fs.existsSync(configPath)) return {};
+    const raw = fs.readFileSync(configPath, "utf8");
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch (e) {
+    logger("DEBUG", `Error reading launcher_skins.json: ${e.message}`);
+    return {};
+  }
+}
+
+function writeSkinsStore(store) {
+  try {
+    const dir = path.dirname(configPath);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(configPath, JSON.stringify(store, null, 2));
+  } catch (e) {
+    logger("DEBUG", `Error saving launcher_skins.json: ${e.message}`);
+  }
+}
+
+// Lưu/cập nhật thông tin skin của ĐÚNG 1 tài khoản (theo uuid) — merge vào
+// store chung, không đụng tới các tài khoản khác đã lưu trước đó.
+function saveSkinData(uuid, data) {
+  if (!uuid) return data;
+  const store = readSkinsStore();
+  store[uuid] = { ...data, updatedAt: Date.now() };
+  writeSkinsStore(store);
+  return data;
+}
+
+// Đọc thông tin skin đã cache theo uuid mà KHÔNG gọi API mạng — dùng làm
+// fallback khi fetch trực tiếp thất bại (mất mạng, API lỗi tạm thời...),
+// hoặc để hiển thị avatar thật cho các tài khoản KHÔNG phải đang active
+// (ví dụ trong dropdown chuyển tài khoản) mà không cần fetch lại mỗi lần.
+function getCachedSkinInfo(uuid) {
+  if (!uuid) return null;
+  const store = readSkinsStore();
+  return store[uuid] || null;
+}
+
+// data — trả về OBJECT thật (KHÔNG stringify) vì kết quả này được renderer
+// dùng trực tiếp qua IPC (skinData.skinUrl, skinData.variant...). Trước đây
+// hàm này trả về `JSON.stringify(data)` (một chuỗi), khiến mọi chỗ đọc
+// skinData?.xxx ở renderer đều ra `undefined` — đây là nguyên nhân chính
+// khiến trang Account không hiển thị được skin.
+function jsonData(uuid, provider, editable, skinUrl, variant, capeUrl) {
+  const data = { uuid, provider, editable, skinUrl, variant, capeUrl };
+  saveSkinData(uuid, data);
+  return data;
+}
+
+// Lấy thông tin skin hiện tại của tài khoản đang đăng nhập. Trả về cấu trúc
+// thống nhất bất kể loại tài khoản (msa/elyby/offline) để renderer không
+// phải tự rẽ nhánh theo provider. Nếu fetch trực tiếp thất bại (mất mạng,
+// API lỗi tạm thời) sẽ tự động dùng lại bản cache gần nhất đã lưu trong
+// launcher_skins.json cho đúng uuid đó, thay vì để trang Account trắng trơn.
+async function getSkinInfo(account) {
+  if (!account) throw new Error(MSG_LABEL[0]);
+
+  const type = account.meta?.type;
+  if (type === "msa") {
+    let data;
+    try {
+      const res = await apiMoJang.MoJangSkinCape(account.access_token);
+      try {
+        data = await res.json();
+      } catch (e) {
+        if (e?.status === 401) throw new Error(MSG_LABEL[1]);
+        throw new Error(MSG_LABEL[2]);
+      }
+    } catch (e) {
+      // Session hết hạn thật sự -> báo lỗi ngay, không che bằng cache cũ
+      // (người dùng cần biết để đăng nhập lại).
+      if (e?.message !== MSG_LABEL[1]) {
+        const cached = getCachedSkinInfo(account.uuid);
+        if (cached) return cached;
+      }
+      throw e;
+    }
+
+    const checkSkin = (data.skins || []).find((s) => s.state === "ACTIVE");
+    const activeSkin = checkSkin || data.skins?.[0] || null;
+    const activeCape = checkSkin || null;
+    return jsonData(
+      account.uuid,
+      "msa",
+      true,
+      activeSkin?.url || null,
+      activeSkin?.variant || null,
+      activeCape?.url || null,
+    );
+  }
+
+  if (type === "elyby") {
+    let data = null;
+    let fetchFailed = false;
+    try {
+      const res = await apiElyBy.ElyBySkinCape(account.name);
+      data = await res.json();
+    } catch (e) {
+      fetchFailed = true;
+    }
+
+    if (fetchFailed) {
+      const cached = getCachedSkinInfo(account.uuid);
+      if (cached) return cached;
+    }
+
+    const textures = data ? decodeTexturesProperty(data) : null;
+    return jsonData(
+      account.uuid,
+      "elyby",
+      false,
+      textures?.SKIN?.url || null,
+      textures?.SKIN?.metadata?.model === "slim" ? "slim" : "classic",
+      textures?.CAPE?.url || null,
+    );
+  }
+
+  return jsonData(
+    account.uuid,
+    "offline",
+    false,
+    null,
+    defaultVariantForUuid(account.uuid),
+    null,
+  );
+}
+
 // Đọc nhanh width/height từ header PNG (8 byte signature + chunk IHDR) —
 // đủ để kiểm tra kích thước hợp lệ trước khi upload mà không cần thêm thư
 // viện xử lý ảnh (sharp/jimp) chỉ để lấy 2 con số này.
@@ -55,62 +204,6 @@ function readPngDimensions(buffer) {
     buffer.readUInt32BE(4) === 0x0d0a1a0a;
   if (!isPng) return null;
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
-}
-
-// Lấy thông tin skin hiện tại của tài khoản đang đăng nhập. Trả về cấu trúc
-// thống nhất bất kể loại tài khoản (msa/elyby/offline) để renderer không
-// phải tự rẽ nhánh theo provider.
-async function getSkinInfo(account) {
-  if (!account) throw new Error(MSG_LABEL[0]);
-
-  const type = account.meta?.type;
-  if (type === "msa") {
-    const res = await apiMoJang.MoJangSkinCape(account.access_token);
-    let data;
-
-    try {
-      data = await res.json();
-    } catch (e) {
-      if (e?.status === 401) throw new Error(MSG_LABEL[1]);
-
-      throw new Error(MSG_LABEL[2]);
-    }
-    const checkSkin = (data.skins || []).find((s) => s.state === "ACTIVE");
-    const activeSkin = checkSkin || data.skins?.[0] || null;
-    const activeCape = checkSkin || null;
-    return {
-      provider: "msa",
-      editable: true,
-      skinUrl: activeSkin?.url || null,
-      variant: (activeSkin?.variant || "CLASSIC").toLowerCase(),
-      capeUrl: activeCape?.url || null,
-    };
-  }
-
-  if (type === "elyby") {
-    let data = null;
-    try {
-      const res = await apiElyBy.ElyBySkinCape(account.name);
-      data = await res.json();
-    } catch (e) {}
-    const textures = data ? decodeTexturesProperty(data) : null;
-    return {
-      provider: "elyby",
-      editable: false,
-      editUrl: "https://ely.by/skins",
-      skinUrl: textures?.SKIN?.url || null,
-      variant: textures?.SKIN?.metadata?.model === "slim" ? "slim" : "classic",
-      capeUrl: textures?.CAPE?.url || null,
-    };
-  }
-
-  return {
-    provider: "offline",
-    editable: false,
-    skinUrl: null,
-    variant: defaultVariantForUuid(account.uuid),
-    capeUrl: null,
-  };
 }
 
 // Mở dialog chọn file PNG rồi upload làm skin mới cho tài khoản Microsoft.
@@ -165,4 +258,4 @@ async function selectAndUploadSkin(account, variant) {
   return getSkinInfo(account);
 }
 
-module.exports = { getSkinInfo, selectAndUploadSkin };
+module.exports = { getSkinInfo, selectAndUploadSkin, getCachedSkinInfo };
