@@ -10,6 +10,8 @@ const { SystemHandlers } = require("./systemHandlers");
 const { UpdateHandlers } = require("./updateHandlers");
 const { SkinHandlers } = require("./skinHandlers");
 const { ModrinthHandlers } = require("./modrinthHandlers");
+const { NewsHandlers } = require("./newsHandlers");
+const { WindowHandlers } = require("./windowHandlers");
 
 function registerIpcHandlers(mainWindow) {
   const handlerGroups = [
@@ -24,6 +26,8 @@ function registerIpcHandlers(mainWindow) {
     new UpdateHandlers(mainWindow),
     new SkinHandlers(),
     new ModrinthHandlers(mainWindow),
+    new NewsHandlers(),
+    new WindowHandlers(mainWindow),
   ];
 
   for (const group of handlerGroups) {

@@ -1,12 +1,17 @@
 const os = require("os");
 const { dialog } = require("electron");
 const { loadConfig } = require("../core/config");
-const { findProfile } = require("../core/profiles");
+const { findProfile, getProfileGameDir } = require("../core/profiles");
+const { planRam, listEnabledMods } = require("../core/ram");
 const {
   getInstalledJavaMajorVersion,
   estimateRequiredJavaMajor,
 } = require("../core/launcher");
 const { checkMirrorHealth } = require("../core/network");
+const {
+  isInsideInstallDir,
+  warnUnsafeGameDir,
+} = require("../core/gameDirGuard");
 
 class SystemHandlers {
   constructor(mainWindow) {
@@ -14,6 +19,14 @@ class SystemHandlers {
   }
 
   register(ipcMain) {
+    // RAM đề xuất cho 1 cấu hình, cùng cách tính với lúc khởi chạy.
+    ipcMain.handle("system:recommendRam", (_event, profileId) => {
+      const config = loadConfig();
+      const profile = findProfile(config, profileId);
+      if (!profile) return planRam(null);
+      return planRam(profile, listEnabledMods(getProfileGameDir(config, profile)));
+    });
+
     // Kiểm tra Java chủ động (không cần bấm "Chơi" mới biết). Nếu có
     // profileId, so sánh luôn với yêu cầu Java của phiên bản đó; nếu không,
     // chỉ trả về thông tin Java đã cài trên máy.
@@ -67,7 +80,12 @@ class SystemHandlers {
         title: "Select the game installation folder.",
       });
       if (result.canceled || result.filePaths.length === 0) return null;
-      return result.filePaths[0];
+      const dir = result.filePaths[0];
+      if (isInsideInstallDir(dir)) {
+        await warnUnsafeGameDir(this.mainWindow, dir);
+        return null; // không nhận thư mục này
+      }
+      return dir;
     });
   }
 }

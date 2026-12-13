@@ -1,7 +1,12 @@
-const { BrowserWindow, session } = require("electron");
+const { BrowserWindow, session, nativeTheme } = require("electron");
 const { registerIpcHandlers } = require("../controller/ipc");
-const { loadConfig } = require("../core/config");
+const { loadConfig, saveConfig } = require("../core/config");
+const { offerDataMigration } = require("../core/dataLayout");
 const { checkForUpdates } = require("../core/updater");
+const {
+  isInsideInstallDir,
+  warnUnsafeGameDir,
+} = require("../core/gameDirGuard");
 const path = require("path");
 
 // ====================== KHỞI TẠO LOGGER ======================
@@ -41,6 +46,10 @@ module.exports = function (app, openDevTool) {
       minWidth: w,
       minHeight: h,
       autoHideMenuBar: true,
+      // Bỏ thanh tiêu đề của hệ điều hành, launcher tự vẽ. macOS giữ 3 nút tròn.
+      ...(process.platform === "darwin"
+        ? { titleBarStyle: "hidden" }
+        : { frame: false }),
       // Chỉ hiện cửa sổ khi đã vẽ xong, tránh khung trắng lúc mở.
       show: false,
       backgroundColor: "#101418",
@@ -88,9 +97,17 @@ module.exports = function (app, openDevTool) {
     app.commandLine.appendSwitch("disable-gpu-compositing");
   }
   app.whenReady().then(() => {
+    // Cửa sổ phụ (Modrinth, hộp thoại hệ thống) dùng thanh tiêu đề tối.
+    nativeTheme.themeSource = "dark";
+    // Phải chạy trước khi giao diện đọc cấu hình.
+    offerDataMigration(loadConfig, saveConfig);
     createWindow();
     registerIpcHandlers(mainWindow);
     setupRendererLogging(mainWindow);
+
+    // Người đã lỡ để game trong thư mục launcher: nhắc chuyển đi.
+    const { root } = loadConfig();
+    if (isInsideInstallDir(root)) warnUnsafeGameDir(mainWindow, root);
 
     // Tự kiểm tra cập nhật lúc khởi động (nếu người dùng không tắt trong Cài
     // đặt) — chỉ KIỂM TRA, không tự tải/cài; renderer quyết định có hỏi

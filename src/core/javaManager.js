@@ -5,13 +5,10 @@ const { app } = require("electron");
 const { CancelledError } = require("@xmcl/task");
 const {
   fetchJavaRuntimeManifest,
-  installJavaRuntimeTask,
+  createJavaRuntimeManifestInstallWorkflow,
+  executeInstallWorkflow,
 } = require("@xmcl/installer");
-const {
-  isCancelRequested,
-  registerActiveTask,
-  unregisterActiveTask,
-} = require("./installer");
+const { isCancelRequested, runStep } = require("./installer");
 const { getNetworkOptions } = require("./network");
 
 const { t, currentLocale } = require("../i18n");
@@ -118,44 +115,25 @@ async function ensureJavaRuntime(
     label: `${JAVA_LABEL[0]} (${component})...`,
   });
 
-  const netOptions = getNetworkOptions();
-  const manifest = await fetchJavaRuntimeManifest({
-    target: component,
-    ...netOptions,
-  });
+  const { fetch } = getNetworkOptions();
   const destination = javaRuntimeDir(component);
-  fs.mkdirSync(destination, { recursive: true });
-
-  const rootTask = installJavaRuntimeTask({
-    destination,
-    manifest,
-    ...netOptions,
-  });
-  registerActiveTask(rootTask);
 
   try {
-    await rootTask.startAndWait({
-      onUpdate: (task) => {
-        if (task !== rootTask) return;
-        const total = task.total;
-        const ratio =
-          total > 0 ? Math.min(1, Math.max(0, task.progress / total)) : 0;
-        const percent = Math.round(ratio * 100);
-        onProgress({
-          phase: "downloading",
-          percent,
-          label:
-            total > 0
-              ? `${JAVA_LABEL[0]} (${component})... (${task.progress}/${total})`
-              : `${JAVA_LABEL[0]} (${component})...`,
-        });
-      },
-    });
+    const manifest = await fetchJavaRuntimeManifest({ target: component, fetch });
+    fs.mkdirSync(destination, { recursive: true });
+    await runStep(
+      { label: `${JAVA_LABEL[0]} (${component})`, start: 0, end: 100 },
+      onProgress,
+      (runtime, signal) =>
+        executeInstallWorkflow(
+          createJavaRuntimeManifestInstallWorkflow(manifest, destination),
+          runtime,
+          { signal },
+        ),
+    );
   } catch (e) {
     if (e instanceof CancelledError) throw e;
     throw new Error(`Unable to download Java (${component}): ${e.message}`);
-  } finally {
-    unregisterActiveTask(rootTask);
   }
 
   if (process.platform !== "win32") {

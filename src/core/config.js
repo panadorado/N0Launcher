@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { app } = require("electron");
 const profiles = require("./profiles");
+const { getDefaultDataDir } = require("./dataLayout");
 
 const userDataDir = app.getPath("userData");
 const configPath = path.join(
@@ -11,7 +12,7 @@ const configPath = path.join(
 );
 
 const defaultConfig = {
-  root: path.join(userDataDir, "../.minecraft"),
+  root: getDefaultDataDir() || path.join(userDataDir, "../.minecraft"),
   version: "26.2", // giữ lại để tương thích ngược, không còn dùng trực tiếp để launch
   memory: { min: 2048, max: 6144 },
   lastAccount: null, // giữ lại để tương thích ngược — xem migrateAccounts()

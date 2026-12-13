@@ -1,5 +1,6 @@
 import { escapeHtml } from "../utils/html.js";
 import { t } from "../i18n/index.js";
+import { renderNewsTabs } from "./mods.js";
 
 // Trang chủ. Chạy trong renderer (browser), không cần Node/IPC.
 //
@@ -128,33 +129,50 @@ export function renderVanillaPanel(profile) {
       <div class="mods-toolbar">
         <div class="profile-badges-row">${renderProfileBadges(profile)}</div>
 
-        <button id="play-main-btn" onclick="startGame()">
-          <i id="play-btn-icon" class="fas fa-play"></i>
-          <span id="play-btn-text">${t("common.start")}</span>
-        </button>
-
         <button onclick="openProfileFolderUI('${profile.id}')" class="btn-open-mods-folder">
           <i class="fas fa-folder-open"></i> ${t("versions.row.openFolder")}
         </button>
       </div>
+      <div id="mods-content">${renderNewsTabs()}</div>
     </div>
   `;
 }
 
-export async function renderHome(currentAccount, modsSectionHtml = "") {
+function metricCard(icon, label, value, note = "") {
+  return `
+    <div class="metric-card">
+      <div class="metric-icon"><i class="${icon}"></i></div>
+      <div class="metric-body">
+        <p class="metric-label">${escapeHtml(label)}</p>
+        <p class="metric-value">${escapeHtml(value)}</p>
+        ${note ? `<p class="metric-note">${escapeHtml(note)}</p>` : ""}
+      </div>
+    </div>`;
+}
+
+function renderMetrics(profile, ramMB) {
+  if (!profile) return "";
+  const loader = profile.loader || "vanilla";
+  const loaderName = { vanilla: "Vanilla", forge: "Forge", neoforge: "NeoForge", fabric: "Fabric" }[loader] || loader;
+  return `
+    <div class="metric-grid">
+      ${metricCard("fas fa-cube", t("home.metric.version"), profile.gameVersion, profile.name)}
+      ${metricCard("fas fa-layer-group", t("home.metric.loader"), loaderName, profile.loaderVersion || "")}
+      ${ramMB ? metricCard("fas fa-memory", t("home.metric.ram"), `${(ramMB / 1024).toFixed(1)} GB`) : ""}
+    </div>`;
+}
+
+export async function renderHome(currentAccount, modsSectionHtml = "", { profile = null, ramMB = 0 } = {}) {
   const isLoggedIn = !!currentAccount;
   const accountType = typeAccount(currentAccount?.meta?.type);
 
   return `
     <div class="minecraft-bg">
 
-      <!-- ===== Background: banner hero ===== -->
       <div class="hero-banner">
-        <img class="imageCover" alt="Minecraft background" />
-        <div class="hero-overlay"></div>
-
         <div class="hero-content">
-          <h2 class="hero-title">Minecraft Java Edition!</h2>
+          <span class="hero-badge"><i class="fas fa-cube"></i> Minecraft Java Edition</span>
+          <h2 class="hero-title">${escapeHtml(t("home.tagline"))}</h2>
           <p class="hero-subtitle">
             ${
               isLoggedIn
@@ -162,15 +180,30 @@ export async function renderHome(currentAccount, modsSectionHtml = "") {
                 : t("home.notLoggedIn")
             }
           </p>
+          <div class="hero-actions">
+            ${
+              profile
+                ? `<button id="play-main-btn" onclick="startGame()">
+              <i id="play-btn-icon" class="fas fa-play"></i>
+              <span id="play-btn-text">${t("common.start")}</span>
+            </button>`
+                : ""
+            }
+            <button type="button" class="btn-ghost" onclick="showPage('versions')">
+              <i class="fas fa-list"></i> ${escapeHtml(t("home.manageVersions"))}
+            </button>
+          </div>
         </div>
       </div>
+
+      ${renderMetrics(profile, ramMB)}
 
       ${
         modsSectionHtml
           ? modsSectionHtml
           : `
-      <div class="empty-state full home-empty-profile">
-        <i class="fas fa-cube text-4xl"></i>
+      <div class="empty-state home-empty-profile">
+        <i class="fas fa-cube"></i>
         <p class="title">${t("home.noProfileTitle")}</p>
         <p class="desc">${t("home.noProfileDesc")}</p>
       </div>

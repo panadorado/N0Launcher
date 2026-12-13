@@ -9,6 +9,53 @@
 // ---------------------------------------------------------------------------
 // 1. CSS: ẩn header gốc, banner quảng cáo hosting, footer; kéo giãn thanh tab
 // ---------------------------------------------------------------------------
+// Đổi biến màu của Modrinth sang theme launcher và vuông góc kiểu khối.
+const THEME_CSS = `
+  html, html.light-mode, html.dark-mode, html.oled-mode, html.retro-mode, :root[data-theme] {
+    color-scheme: dark !important;
+    --surface-1: #0b171a !important;
+    --surface-2: #10252a !important;
+    --surface-3: #13282b !important;
+    --surface-4: #1b3233 !important;
+    --surface-5: #29443e !important;
+    --color-bg: #0b171a !important;
+    --color-raised-bg: #13282b !important;
+    --color-super-raised-bg: #1b3233 !important;
+    --color-button-bg: #1b3233 !important;
+    --color-divider: #29443e !important;
+    --color-base: #c8d9d6 !important;
+    --color-secondary: #8fa7a3 !important;
+    --color-contrast: #e8f6f0 !important;
+    --color-green: #43e69c !important;
+    --color-brand: #43e69c !important;
+    --color-brand-highlight: rgba(67, 230, 156, 0.22) !important;
+    --color-accent-contrast: #06231a !important;
+  }
+  *, *::before, *::after { border-radius: 0 !important; }
+  body { background: #0b171a !important; }
+  button:not(#n0-modrinth-toolbar button) {
+    box-shadow: inset 2px 2px 0 rgba(255,255,255,.1), inset -2px -2px 0 rgba(0,0,0,.35) !important;
+  }
+  input, select { border: 2px solid #050b0c !important; }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-track { background: #0b171a; }
+  ::-webkit-scrollbar-thumb { background: #29443e; border: 1px solid #050b0c; }
+
+  #n0-modrinth-toolbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 42px; z-index: 999999;
+    display: flex; align-items: center; gap: 8px; padding: 0 10px;
+    background: #10252a; border-bottom: 2px solid #050b0c; color: #e8f6f0;
+    font: 700 13px system-ui, sans-serif;
+  }
+  #n0-modrinth-toolbar button {
+    width: 30px; height: 30px; cursor: pointer; color: #e8f6f0; background: #1b3233;
+    border: 2px solid #050b0c;
+    box-shadow: inset 2px 2px 0 rgba(255,255,255,.18), inset -2px -2px 0 rgba(0,0,0,.35);
+  }
+  #n0-modrinth-toolbar button:hover { background: #194338; color: #43e69c; }
+  #n0-modrinth-toolbar span { margin-left: auto; color: #43e69c; }
+`;
+
 const HIDE_UI_CSS = `
   body > header:first-child,
   header.desktop-only {
@@ -49,16 +96,13 @@ const INJECT_UI_SCRIPT = `
     if (!document.getElementById('n0-modrinth-toolbar')) {
       const bar = document.createElement('div');
       bar.id = 'n0-modrinth-toolbar';
-      bar.style.cssText =
-        'position:fixed;top:0;left:0;right:0;height:40px;background:#18181b;' +
-        'display:flex;align-items:center;gap:8px;padding:0 10px;' +
-        'z-index:999999;box-shadow:0 1px 4px rgba(0,0,0,.4);';
       bar.innerHTML = \`
-        <button id="n0-btn-back" style="width:28px;height:28px;border:none;border-radius:6px;background:#27272a;color:#fff;cursor:pointer;">←</button>
-        <button id="n0-btn-forward" style="width:28px;height:28px;border:none;border-radius:6px;background:#27272a;color:#fff;cursor:pointer;">→</button>
-        <button id="n0-btn-reload" style="width:28px;height:28px;border:none;border-radius:6px;background:#27272a;color:#fff;cursor:pointer;">⟳</button>
+        <button id="n0-btn-back">←</button>
+        <button id="n0-btn-forward">→</button>
+        <button id="n0-btn-reload">⟳</button>
+        <span>N0Launcher · Modrinth</span>
       \`;
-      document.body.style.marginTop = '40px';
+      document.body.style.marginTop = '42px';
       document.body.prepend(bar);
 
       // Gắn listener 1 lần duy nhất lúc tạo toolbar — tránh double-bind nếu
@@ -90,7 +134,7 @@ const NAV_SIGNALS = {
 
 /** Ẩn/chỉnh layout UI gốc của Modrinth. Gọi trên sự kiện 'dom-ready'. */
 function hideModrinthChrome(modWin) {
-  modWin.webContents.insertCSS(HIDE_UI_CSS).catch(() => {});
+  modWin.webContents.insertCSS(THEME_CSS + HIDE_UI_CSS).catch(() => {});
 }
 
 /** Tiêm toolbar điều hướng + ẩn nút filter mobile. Gọi trên 'did-finish-load'. */

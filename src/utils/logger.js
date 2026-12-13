@@ -37,6 +37,44 @@ function ensureDirectoryExistence(filePath) {
   }
 }
 
+const queued = new Map();
+let writing = false;
+
+function enqueue(file, line) {
+  queued.set(file, (queued.get(file) || "") + line);
+  if (!writing) flush();
+}
+
+function flush() {
+  const next = queued.entries().next().value;
+  writing = !!next;
+  if (!next) return;
+  const [file, data] = next;
+  queued.delete(file);
+  fs.appendFile(file, data, (err) => {
+    if (err) originalConsole.error(`[LOGGER] Lỗi ghi file: ${err.message}`);
+    flush();
+  });
+}
+
+// App thoát khi còn dòng chưa ghi (vd. lỗi ngay trước khi đóng).
+process.on("exit", () => {
+  for (const [file, data] of queued) {
+    try {
+      fs.appendFileSync(file, data);
+    } catch (e) {
+      /* thoát rồi, không làm gì được */
+    }
+  }
+});
+
+// Không bao giờ ghi token đăng nhập vào file log.
+function redact(text) {
+  return String(text)
+    .replace(/(--accessToken\s+|accessToken=|"access_token"\s*:\s*"|"refresh_token"\s*:\s*")[^\s"]+/g, "$1***")
+    .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, "***");
+}
+
 function _isEnableLog(char) {
   return LOGGER_TYPE.toUpperCase().indexOf(char) !== -1;
 }
@@ -56,14 +94,10 @@ function logger(level, message, printToConsole = true) {
 
   ensureDirectoryExistence(logFilePath);
 
-  const logMessage = `[${timestamp}]: [${level}] ${message}\n`;
+  const logMessage = `[${timestamp}]: [${level}] ${redact(message)}\n`;
 
-  // Ghi file
-  try {
-    fs.appendFileSync(logFilePath, logMessage);
-  } catch (err) {
-    originalConsole.error(`[LOGGER] Lỗi ghi file: ${err.message}`);
-  }
+  // Ghi file (xếp hàng, không chặn tiến trình: game in ra rất nhiều dòng)
+  enqueue(logFilePath, logMessage);
 
   // In console (sử dụng console gốc để tránh recursion)
   if (printToConsole) {
@@ -124,10 +158,10 @@ function serialize(value) {
 }
 
 // Override console
-console.log = (...args) => logger("INFO", logMessage);
-console.info = (...args) => logger("INFO", logMessage);
-console.warn = (...args) => logger("WARN", logMessage);
-console.error = (...args) => logger("ERROR", logger("WARN", logMessage));
-console.debug = (...args) => logger("DEBUG", logger("WARN", logMessage));
+console.log = (...args) => logger("INFO", logMessage(args));
+console.info = (...args) => logger("INFO", logMessage(args));
+console.warn = (...args) => logger("WARN", logMessage(args));
+console.error = (...args) => logger("ERROR", logMessage(args));
+console.debug = (...args) => logger("DEBUG", logMessage(args));
 
 module.exports = logger;

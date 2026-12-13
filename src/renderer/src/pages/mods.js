@@ -1,5 +1,6 @@
 import { escapeHtml } from "../utils/html.js";
 import { t } from "../i18n/index.js";
+import { renderNewsPanel } from "./newsPanel.js";
 
 function formatSize(bytes) {
   if (!bytes) return "";
@@ -70,44 +71,63 @@ function renderPackCard(pack) {
 let activeModsTab = "mods";
 
 export function setModsTab(tab) {
-  activeModsTab = tab === "packs" ? "packs" : "mods";
+  activeModsTab = tab === "packs" || tab === "news" ? tab : "mods";
 }
 
-function renderTabButton(id, icon, label, count) {
-  const active = id === activeModsTab;
+function renderTabButton(id, icon, label, count, current) {
+  const active = id === current;
   return `
     <button type="button" role="tab" id="mods-tab-${id}" class="mods-tab ${active ? "active" : ""}" data-tab="${id}" aria-selected="${active}" aria-controls="mods-panel-${id}" onclick="window.switchModsTab('${id}')">
       <i class="fas ${icon}"></i> ${label}
-      <span class="mods-tab-count">${count}</span>
+      ${count === null ? "" : `<span class="mods-tab-count">${count}</span>`}
     </button>`;
 }
 
-function renderPanel(id, count, listHtml) {
+function renderPanel(id, count, listHtml, current) {
   const search = renderSearch(count);
   return `
-    <div class="mods-section" role="tabpanel" id="mods-panel-${id}" data-tab="${id}" aria-labelledby="mods-tab-${id}" ${id === activeModsTab ? "" : "hidden"}>
+    <div class="mods-section" role="tabpanel" id="mods-panel-${id}" data-tab="${id}" aria-labelledby="mods-tab-${id}" ${id === current ? "" : "hidden"}>
       ${search ? `<div class="mods-section-header">${search}</div>` : ""}
       ${listHtml}
     </div>`;
 }
 
-export function renderModsBody(profileId, mods, packs) {
+const newsTab = (current) =>
+  renderTabButton("news", "fa-circle-info icon-news", escapeHtml(t("news.tab")), null, current);
+
+// Vanilla không có mods/resource pack nên chỉ còn tab bản cập nhật.
+export function renderNewsTabs() {
+  return `
+    <div class="mods-sections">
+      <div class="mods-tabs" role="tablist">${newsTab("news")}</div>
+      ${renderPanel("news", 0, renderNewsPanel(), "news")}
+    </div>`;
+}
+
+// news: thêm tab bản cập nhật (chỉ trang chủ). error: danh sách không đọc được
+// nhưng các tab vẫn phải dùng được.
+export function renderModsBody(profileId, mods, packs, { news = false, error = "" } = {}) {
+  const current = activeModsTab === "news" && !news ? "mods" : activeModsTab;
+  const failed = error ? `<p class="mods-empty-text">${escapeHtml(error)}</p>` : "";
+
   const modsList = mods.length
     ? mods.map((m) => renderModRow(profileId, m)).join("")
-    : `<p class="mods-empty-text">${t("mods.emptyMods")} <code>mods/</code>.</p>`;
+    : failed || `<p class="mods-empty-text">${t("mods.emptyMods")} <code>mods/</code>.</p>`;
 
   const packsList = packs.length
     ? packs.map(renderPackCard).join("")
-    : `<p class="mods-empty-text">${t("mods.emptyPacks")} <code>resourcepacks/</code>.</p>`;
+    : failed || `<p class="mods-empty-text">${t("mods.emptyPacks")} <code>resourcepacks/</code>.</p>`;
 
   return `
     <div class="mods-sections">
       <div class="mods-tabs" role="tablist">
-        ${renderTabButton("mods", "fa-cubes icon-mods", t("mods.sectionMods"), mods.length)}
-        ${renderTabButton("packs", "fa-palette icon-packs", t("mods.sectionPacks"), packs.length)}
+        ${renderTabButton("mods", "fa-cubes icon-mods", t("mods.sectionMods"), mods.length, current)}
+        ${renderTabButton("packs", "fa-palette icon-packs", t("mods.sectionPacks"), packs.length, current)}
+        ${news ? newsTab(current) : ""}
       </div>
-      ${renderPanel("mods", mods.length, modsList)}
-      ${renderPanel("packs", packs.length, packsList)}
+      ${renderPanel("mods", mods.length, modsList, current)}
+      ${renderPanel("packs", packs.length, packsList, current)}
+      ${news ? renderPanel("news", 0, renderNewsPanel(), current) : ""}
     </div>
   `;
 }
@@ -139,6 +159,7 @@ export function renderMods(profiles, selectedProfileId, bodyHtml) {
       <div class="mods-container">
         <!-- Header -->
         <div class="mods-header">
+          <p class="eyebrow">${t("eyebrow.mods")}</p>
           <h2 class="mods-title">
             <i class="fa-solid fa-puzzle-piece"></i>
             ${t("mods.title")}
@@ -190,11 +211,6 @@ export function renderModsToolbarLocked(profile, bodyHtml, badgesHtml = "") {
     <div class="mods-container mods-embedded">
       <div class="mods-toolbar">
         ${badgesHtml ? `<div class="profile-badges-row">${badgesHtml}</div>` : ""}
-
-        <button id="play-main-btn" onclick="startGame()">
-          <i id="play-btn-icon" class="fas fa-play"></i>
-          <span id="play-btn-text">${t("common.start")}</span>
-        </button>
 
         <select id="mods-profile-select" disabled>
           <option value="${profile.id}" selected>${escapeHtml(profile.name)} (${profile.loader})</option>

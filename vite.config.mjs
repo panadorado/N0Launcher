@@ -1,6 +1,10 @@
 // import tailwind from '@tailwindcss/vite';
 import { defineConfig } from "vite";
 import path from "path";
+import { fileURLToPath } from "url";
+
+// File ESM không có sẵn __dirname.
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   // plugins: [ tailwind({ optimize: false }) ],

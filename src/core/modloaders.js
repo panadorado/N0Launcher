@@ -8,6 +8,7 @@ const {
   getListNeoForgeVersions,
 } = require("../services/modloader");
 const { fetchVersionListWithFallback } = require("./network");
+const { neoForgePrefix } = require("./neoforge");
 
 // ---- Vanilla ----
 // Trả về danh sách phiên bản Minecraft chính thức, gồm cả release & snapshot.
@@ -44,9 +45,10 @@ async function getForgeVersionsFor(mcVersion) {
 
 async function getNeoForgeVersionsFor(mcVersion) {
   const all = await getListNeoForgeVersions();
-  const prefix = mcVersion.replace(/^1\./, "") + "."; // '1.21.1' -> '21.1.'
+  const prefix = neoForgePrefix(mcVersion); // '1.21.1' -> '21.1.'
+  if (!prefix) return [];
   return all
-    .filter((v) => v.startsWith(prefix) && !v.includes("beta"))
+    .filter((v) => v.startsWith(prefix) && /^\d+(\.\d+)+$/.test(v)) // bỏ beta/alpha
     .sort(compareVersionDesc);
 }
 

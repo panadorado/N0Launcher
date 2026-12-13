@@ -34,7 +34,7 @@ body.launcher-body {
     sans-serif;
   position: relative;
   background-color: var(--mc-void);
-  background-image: url("../assets/minecraft-bg.jpg");
+  background-image: url("../assets/voxel-landscape.png");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -669,7 +669,6 @@ body::after {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  content: url("../assets/image-cover.jpg");
   transform: scale(1.02);
   filter: saturate(1.05) contrast(1.03);
 }

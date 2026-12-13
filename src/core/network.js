@@ -1,19 +1,21 @@
 const path = require('path');
 
+// Lấy đúng bản undici mà @xmcl/installer dùng để tải: dispatcher của bản này
+// không dùng lẫn được với bản khác.
 function resolveUndici() {
+  const from = (name, base) =>
+    require.resolve(name, base ? { paths: [base] } : undefined);
   try {
-    const ftPkgPath = require.resolve('@xmcl/file-transfer/package.json');
-    const undiciPath = require.resolve('undici', { paths: [path.dirname(ftPkgPath)] });
-    return require(undiciPath);
+    const installer = path.dirname(from('@xmcl/installer'));
+    const transfer = path.dirname(from('@xmcl/file-transfer', installer));
+    return require(from('undici', transfer));
   } catch (e) {
-    // Không tìm được ngữ cảnh của @xmcl/file-transfer (không nên xảy ra vì
-    // nó luôn được cài kèm @xmcl/installer) — fallback về resolve thông
-    // thường để launcher vẫn chạy được thay vì crash cứng ở đây.
     return require('undici');
   }
 }
 
-const { Agent, ProxyAgent, interceptors } = resolveUndici();
+const undici = resolveUndici();
+const { Agent, ProxyAgent, interceptors } = undici;
 const { loadConfig } = require('./config');
 
 const ASSET_HOST_MIRRORS = [
@@ -64,17 +66,17 @@ function getNetworkOptions() {
   const useMirror = net.useMirror !== false; // mặc định BẬT
   const proxy = (net.proxy || '').trim() || null;
 
+  const dispatcher = buildDispatcher(proxy);
   const options = {
-    dispatcher: buildDispatcher(proxy),
+    dispatcher,
+    // Các lời gọi metadata của @xmcl/installer cũng phải đi qua proxy.
+    fetch: (url, init) => undici.fetch(url, { ...init, dispatcher }),
   };
 
   if (useMirror) {
     options.assetsHost = ASSET_HOST_MIRRORS;
     options.mavenHost = MAVEN_HOST_MIRRORS;
   }
-
-  options.assetsDownloadConcurrency = 8;
-  options.librariesDownloadConcurrency = 8;
 
   return options;
 }
@@ -132,6 +134,7 @@ module.exports = {
   getNetworkOptions,
   fetchVersionListWithFallback,
   checkMirrorHealth,
+  resolveUndici,
   ASSET_HOST_MIRRORS,
   MAVEN_HOST_MIRRORS,
 };

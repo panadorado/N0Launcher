@@ -12,6 +12,10 @@
          CSS asset bình thường (tự bundle + copy webfont kèm đường dẫn hash chính xác). -->
     <link rel="icon" type="image/x-icon" href="./assets/icon.ico" />
     <link href="./css/styles.css" rel="stylesheet" />
+    <!-- Nạp sau styles.css để phủ được cả các rule khai báo trực tiếp trong đó -->
+    <link href="./css/emerald.css" rel="stylesheet" />
+    <link href="./css/icons.css" rel="stylesheet" />
+    <link href="./css/blocks.css" rel="stylesheet" />
     <!-- <link href="./src/style.css" rel="stylesheet"> -->
     <title>N0Launcher</title>
   </head>
@@ -19,6 +23,11 @@
     <div class="flex-screen">
       <!-- Sidebar -->
       <div class="sidebar">
+        <div class="brand">
+          <img src="./assets/logo.png" alt="" />
+          <div><strong>N0LAUNCHER</strong><small>MINECRAFT JAVA</small></div>
+        </div>
+
         <div id="auth-header">
           <div class="auth-header-row">
             <button id="auth-btn">
@@ -36,9 +45,8 @@
           <div id="account-menu"></div>
         </div>
 
-        <div class="sidebar-nav"></div>
-
         <nav class="nav">
+          <p class="nav-group" id="nav-group-explore">Khám phá</p>
           <button onclick="showPage('home')" class="nav-btn active">
             <i class="fas fa-home"></i>
             <span id="nav-label-home">Trang chủ</span>
@@ -51,26 +59,51 @@
             <i class="fas fa-puzzle-piece"></i>
             <span id="nav-label-mods">Mods &amp; Resource Packs</span>
           </button>
+          <button onclick="showPage('downloads')" class="nav-btn">
+            <i class="fas fa-download"></i>
+            <span id="nav-label-downloads">Tải xuống</span>
+          </button>
+          <p class="nav-group" id="nav-group-system">Hệ thống</p>
           <button onclick="showPage('settings')" class="nav-btn">
             <i class="fas fa-cog"></i>
             <span id="nav-label-settings">Cài đặt</span>
+          </button>
+          <button onclick="showPage('console')" class="nav-btn">
+            <i class="fas fa-terminal"></i>
+            <span id="nav-label-console">Nhật ký</span>
           </button>
         </nav>
 
         <div class="mt-auto"></div>
 
+
         <!-- Footer Version -->
         <div class="sidebar-footer">
+          <div class="launcher-status" id="launcher-status" data-state="ready">
+            <span class="status-dot"></span>
+            <span id="launcher-status-text">Launcher sẵn sàng</span>
+          </div>
           N0Launcher <span class="version"></span><br />
-          <span class="credit" id="sidebar-credit"
-            >Made with ❤️ for Minecraft</span
-          >
+          <span class="credit" id="sidebar-credit"></span>
         </div>
       </div>
 
-      <!-- Main Content -->
-      <div class="main-content" id="content">
-        <!-- Trang chủ sẽ có background Minecraft -->
+      <div class="main-column">
+        <header class="topbar">
+          <div class="breadcrumb">
+            N0LAUNCHER <span>/</span> <b id="crumb">Trang chủ</b>
+          </div>
+          <button type="button" class="topbar-account" id="topbar-account">
+            <i class="fas fa-user"></i>
+            <span id="topbar-account-name">Đăng nhập</span>
+          </button>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content" id="content"></div>
+
+        <!-- HUD tải/cài đặt: nằm dưới nội dung nên không che nút nào -->
+        <div id="progress-dock" aria-live="polite"></div>
       </div>
     </div>
 
@@ -147,6 +180,17 @@
           </button>
         </div>
       </div>
+    </div>
+
+    <!-- Nút cửa sổ: phải đứng SAU .topbar trong HTML,
+         nếu không vùng kéo cửa sổ sẽ "nuốt" cú bấm trên Windows -->
+    <div id="window-controls">
+      <button type="button" data-window="minimize"><svg viewBox="0 0 12 12"><path d="M1 8h10v2H1z" /></svg></button>
+      <button type="button" data-window="maximize">
+        <svg class="icon-max" viewBox="0 0 12 12"><path d="M1 1h10v10H1zm2 3v5h6V4z" fill-rule="evenodd" /></svg>
+        <svg class="icon-restore" viewBox="0 0 12 12"><path d="M3 1h8v8H9V3H3zM1 4h7v7H1zm2 2v3h3V6z" fill-rule="evenodd" /></svg>
+      </button>
+      <button type="button" data-window="close"><svg viewBox="0 0 12 12"><path d="M1 2l1-1 4 4 4-4 1 1-4 4 4 4-1 1-4-4-4 4-1-1 4-4z" /></svg></button>
     </div>
 
     <script type="module" src="src/app.js"></script>

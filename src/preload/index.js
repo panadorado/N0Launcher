@@ -1,6 +1,16 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("api", {
+  // ---- Thanh tiêu đề tự vẽ ----
+  window: {
+    platform: process.platform,
+    minimize: () => ipcRenderer.invoke("window:minimize"),
+    toggleMaximize: () => ipcRenderer.invoke("window:toggleMaximize"),
+    close: () => ipcRenderer.invoke("window:close"),
+    isMaximized: () => ipcRenderer.invoke("window:isMaximized"),
+    onMaximizedChange: (callback) =>
+      ipcRenderer.on("window:maximized", (_e, value) => callback(value)),
+  },
   loginWithMicrosoftAccount: () =>
     ipcRenderer.invoke("auth:loginWithMicrosoftAccount"),
   loginWithMicrosoftAuthentication: () =>
@@ -43,6 +53,11 @@ contextBridge.exposeInMainWorld("api", {
   checkJava: (profileId) => ipcRenderer.invoke("system:checkJava", profileId),
 
   // ---- RAM vật lý của máy (để set max thanh trượt RAM trong Cài đặt) ----
+  recommendRam: (profileId) =>
+    ipcRenderer.invoke("system:recommendRam", profileId),
+  getVersionNews: (profileId, tab, force) =>
+    ipcRenderer.invoke("news:get", profileId, tab, force),
+  openNewsLink: (url) => ipcRenderer.invoke("news:open", url),
   getMemoryInfo: () => ipcRenderer.invoke("system:getMemoryInfo"),
 
   // ---- Xem / đổi skin nhân vật ----

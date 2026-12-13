@@ -2,20 +2,6 @@ const fs = require("fs");
 const path = require("path");
 const { CancelledError } = require("@xmcl/task");
 
-const undici = require("undici");
-const originalUndiciRequest = undici.request;
-undici.request = function patchedUndiciRequest(url, opts, handler) {
-  if (
-    opts &&
-    typeof opts === "object" &&
-    Object.prototype.hasOwnProperty.call(opts, "throwOnError")
-  ) {
-    const { throwOnError, ...cleanOpts } = opts;
-    return originalUndiciRequest.call(this, url, cleanOpts, handler);
-  }
-  return originalUndiciRequest.call(this, url, opts, handler);
-};
-
 const { t, currentLocale } = require("../i18n");
 const PROCESS_LABEL = [
   t("process.labelAlready", currentLocale()),
@@ -31,17 +17,28 @@ const PROCESS_LABEL = [
 
 const {
   getVersionList,
-  installTask,
-  installDependenciesTask,
-  installForgeTask,
-  installNeoForgedTask,
-  installFabric,
+  createDefaultNodeInstallRuntime,
+  executeInstallManifest,
+  executeInstallWorkflow,
+  ProgressTrackerMultiple,
+  resolveMinecraftVersionJsonInstallFile,
+  resolveMinecraftJarInstallFile,
+  resolveLibraryInstallFiles,
+  resolveAssetMetadataInstallManifest,
+  resolveAssetObjectInstallFiles,
+  resolveForgeArtifactVersion,
+  resolveForgeInstallerFile,
+  resolveNeoForgedInstallerFile,
+  createModernForgeInstallWorkflow,
+  createFabricInstallWorkflow,
 } = require("@xmcl/installer");
-const { Version } = require("@xmcl/core");
+const { Version, MinecraftFolder } = require("@xmcl/core");
 const {
   getNetworkOptions,
   fetchVersionListWithFallback,
 } = require("./network");
+
+const MAX_DOWNLOADS = 16;
 
 // ─── Kiểm tra version đã cài chưa ───────────────────────────────────────
 function isVersionInstalled(gameDir, versionId) {
@@ -88,108 +85,114 @@ function emitProgress(onProgress, phase, percent, label) {
   onProgress({ phase, percent, label });
 }
 
-// ─── Chạy 1 task @xmcl/task và map progress của nó về khoảng [start,end] ──
-function runTrackedTask(rootTask, onProgress, { start, end, label }) {
-  if (cancelRequested) {
-    // Người dùng đã bấm "Dừng tải" trong lúc đang chuyển bước (giữa 2 lần
-    // gọi runTrackedTask) — không bắt đầu tác vụ mới nữa.
-    return Promise.reject(new CancelledError());
-  }
+// ─── Chạy 1 bước cài đặt và đổi tiến độ tải về khoảng [start,end] ──────
+// `work` nhận runtime tải/kiểm tra file và tín hiệu huỷ của @xmcl/installer.
+async function runStep({ label, start, end }, onProgress, work) {
+  if (cancelRequested) throw new CancelledError();
 
-  activeTask = rootTask;
-
-  return rootTask
-    .startAndWait({
-      onUpdate: (task) => {
-        if (task !== rootTask) return;
-        const total = task.total;
-        const ratio =
-          total > 0 ? Math.min(1, Math.max(0, task.progress / total)) : 0;
-        const percent = Math.round(start + ratio * (end - start));
-        emitProgress(
-          onProgress,
-          "downloading",
-          percent,
-          total > 0 ? `${label}... (${task.progress}/${total})` : `${label}...`,
-        );
-      },
-    })
-    .finally(() => {
-      if (activeTask === rootTask) activeTask = null;
-    });
-}
-
-// ─── Tính netOptions, có gắn javaPath nếu cần (dùng cho Forge/NeoForge) ──
-// Forge/NeoForge chạy bước "hậu xử lý" (post-processing — processor jar
-// như binpatcher, SpecialSource...) NGAY TRONG LÚC CÀI ĐẶT, không phải
-// lúc khởi chạy game. @xmcl/installer spawn java cho bước này với
-// `options.java ?? "java"` — fallback về chuỗi "java" trần y hệt MCLC
-// nếu không truyền tường minh, nên PHẢI truyền javaPath đã resolve sẵn
-// từ launcher.js (trước khi gọi installProfile), nếu không sẽ crash
-// "spawn java ENOENT" ngay giữa bước tải Forge trên máy không có java
-// trong $PATH của tiến trình app (rất hay gặp trên Linux).
-function resolveNetOptions(javaPath) {
-  const netOptions = getNetworkOptions();
-  const netOptionsWithJava = javaPath
-    ? { ...netOptions, java: javaPath }
-    : netOptions;
-  return { netOptions, netOptionsWithJava };
-}
-
-// ─── Factory tạo task cài loader — gom forge/neoforge vì logic gọi
-// runTrackedTask sau đó giống hệt nhau, chỉ khác cách build task ───────
-const LOADER_TASK_FACTORIES = {
-  forge: (profile, gameDir, netOptionsWithJava) =>
-    installForgeTask(
-      { version: profile.loaderVersion, mcversion: profile.gameVersion },
-      gameDir,
-      netOptionsWithJava,
-    ),
-  neoforge: (profile, gameDir, netOptionsWithJava) =>
-    installNeoForgedTask(
-      "neoforge",
-      profile.loaderVersion,
-      gameDir,
-      netOptionsWithJava,
-    ),
-};
-
-// ─── Cài riêng Fabric (không dùng @xmcl/task nên không qua runTrackedTask) ──
-async function installFabricLoader(profile, gameDir, onProgress, weights) {
-  emitProgress(onProgress, "downloading", weights.start, PROCESS_LABEL[4]);
-  const versionId = await installFabric({
-    minecraftVersion: profile.gameVersion,
-    version: profile.loaderVersion,
-    minecraft: gameDir,
+  const controller = new AbortController();
+  const task = { cancel: () => controller.abort() };
+  activeTask = task;
+  const tracker = new ProgressTrackerMultiple();
+  const { dispatcher } = getNetworkOptions();
+  const runtime = createDefaultNodeInstallRuntime({
+    dispatcher,
+    tracker,
+    signal: controller.signal,
+    maxConcurrency: MAX_DOWNLOADS,
   });
-  emitProgress(onProgress, "downloading", weights.end, PROCESS_LABEL[5]);
-  return versionId;
+  const report = () => {
+    const count = tracker.trackers.length;
+    if (!count) return;
+    const done = tracker.trackers.filter((item) => item.done).length;
+    const ratio = tracker.total > 0 ? tracker.progress / tracker.total : done / count;
+    emitProgress(
+      onProgress,
+      "downloading",
+      Math.round(start + Math.min(1, Math.max(0, ratio)) * (end - start)),
+      `${label}... (${done}/${count})`,
+    );
+  };
+  emitProgress(onProgress, "downloading", start, `${label}...`);
+  const timer = setInterval(report, 200);
+
+  try {
+    return await work(runtime, controller.signal);
+  } catch (e) {
+    if (cancelRequested || controller.signal.aborted) throw new CancelledError();
+    throw e;
+  } finally {
+    clearInterval(timer);
+    if (activeTask === task) activeTask = null;
+  }
+}
+
+function downloadFiles(id, files, runtime, signal) {
+  return executeInstallManifest(
+    { schemaVersion: 1, tasks: [{ id, type: "files", files }] },
+    runtime,
+    { signal },
+  );
+}
+
+// ─── Minecraft gốc: version json -> client jar ──────────────────────────
+function installMinecraft(meta, folder, net, onProgress, weights) {
+  return runStep({ ...weights, label: PROCESS_LABEL[2] }, onProgress, async (runtime, signal) => {
+    await downloadFiles("version-json", [resolveMinecraftVersionJsonInstallFile(meta, folder, net)], runtime, signal);
+    const jar = resolveMinecraftJarInstallFile(await Version.parse(folder.root, meta.id), net);
+    if (jar) await downloadFiles("version-jar", [jar], runtime, signal);
+  });
+}
+
+// ─── Thư viện + assets của 1 version (gốc hoặc đã cài loader) ──────────
+function installDependencies(versionId, folder, net, onProgress, weights) {
+  return runStep({ ...weights, label: PROCESS_LABEL[6] }, onProgress, async (runtime, signal) => {
+    const resolved = await Version.parse(folder.root, versionId);
+    await downloadFiles("libraries", resolveLibraryInstallFiles(resolved.libraries, folder, net), runtime, signal);
+    await executeInstallManifest(resolveAssetMetadataInstallManifest(resolved, folder, net), runtime, { signal });
+    await downloadFiles("assets", await resolveAssetObjectInstallFiles(resolved, folder, net), runtime, signal);
+  });
 }
 
 // ─── Cài loader (forge/neoforge/fabric) theo profile, trả về versionId ────
-async function installLoader(
-  profile,
-  gameDir,
-  netOptionsWithJava,
-  onProgress,
-  weights,
-) {
-  const { loader } = profile;
-
-  if (loader === "fabric") {
-    return installFabricLoader(profile, gameDir, onProgress, weights);
-  }
-
-  const taskFactory = LOADER_TASK_FACTORIES[loader];
-  if (!taskFactory) {
+function installLoader(profile, folder, javaPath, net, onProgress, weights) {
+  const { loader, gameVersion, loaderVersion } = profile;
+  if (!["forge", "neoforge", "fabric"].includes(loader)) {
     throw new Error(`Loader not supported: ${loader}`);
   }
+  const label = PROCESS_LABEL[loader === "fabric" ? 4 : 3];
 
-  return runTrackedTask(
-    taskFactory(profile, gameDir, netOptionsWithJava),
-    onProgress,
-    { start: weights.start, end: weights.end, label: PROCESS_LABEL[3] },
-  );
+  return runStep({ ...weights, label }, onProgress, async (runtime, signal) => {
+    if (loader === "fabric") {
+      const workflow = createFabricInstallWorkflow({
+        minecraftVersion: gameVersion,
+        version: loaderVersion,
+        minecraft: folder.root,
+        fetch: net.fetch,
+      });
+      return executeInstallWorkflow(workflow, runtime, { signal });
+    }
+
+    const installOptions = { mavenHost: net.mavenHost, fetch: net.fetch, signal, side: "client" };
+    const artifactVersion =
+      loader === "forge" ? resolveForgeArtifactVersion(gameVersion, loaderVersion) : loaderVersion;
+    const { file } =
+      loader === "forge"
+        ? resolveForgeInstallerFile(artifactVersion, undefined, folder, installOptions)
+        : await resolveNeoForgedInstallerFile("neoforge", loaderVersion, folder, installOptions);
+    const workflow = createModernForgeInstallWorkflow({
+      id: `${loader}-${artifactVersion}`,
+      minecraft: folder,
+      minecraftVersion: gameVersion,
+      installer: file,
+      artifactVersion,
+      // Bước hậu xử lý của Forge/NeoForge chạy java ngay khi cài.
+      java: javaPath || "java",
+      installOptions,
+    });
+    const { version } = await executeInstallWorkflow(workflow, runtime, { signal });
+    return version;
+  });
 }
 
 async function installProfile(
@@ -206,13 +209,20 @@ async function installProfile(
     ? profile.gameVersion
     : profile.installedVersionId;
 
-  if (existingVersionId && isVersionInstalled(gameDir, existingVersionId)) {
+  const marked = path.join(
+    gameDir,
+    `.n0-installing-${profile.loader}-${String(profile.gameVersion).replace(/[^\w.-]/g, "_")}`,
+  );
+  const unfinished = fs.existsSync(marked);
+
+  if (!unfinished && existingVersionId && isVersionInstalled(gameDir, existingVersionId)) {
     emitProgress(onProgress, "installing", 100, PROCESS_LABEL[0]);
     return existingVersionId;
   }
 
   resetCancelState();
   emitProgress(onProgress, "installing", 0, PROCESS_LABEL[1]);
+  fs.writeFileSync(marked, "");
 
   const vanillaWeightEnd = isVanilla ? 40 : 20;
   const loaderWeightEnd = isVanilla
@@ -224,46 +234,31 @@ async function installProfile(
   let versionId;
 
   try {
-    const { netOptions, netOptionsWithJava } = resolveNetOptions(javaPath);
+    const net = getNetworkOptions();
+    const folder = MinecraftFolder.from(gameDir);
 
     const vanillaMeta = (
       await fetchVersionListWithFallback(getVersionList)
     ).versions.find((v) => v.id === profile.gameVersion);
 
     if (vanillaMeta) {
-      await runTrackedTask(
-        installTask(vanillaMeta, gameDir, netOptions),
-        onProgress,
-        {
-          start: 0,
-          end: vanillaWeightEnd,
-          label: PROCESS_LABEL[2],
-        },
-      );
+      await installMinecraft(vanillaMeta, folder, net, onProgress, {
+        start: 0,
+        end: vanillaWeightEnd,
+      });
     }
 
-    if (isVanilla) {
-      versionId = profile.gameVersion;
-    } else {
-      versionId = await installLoader(
-        profile,
-        gameDir,
-        netOptionsWithJava,
-        onProgress,
-        { start: vanillaWeightEnd, end: loaderWeightEnd },
-      );
-    }
+    versionId = isVanilla
+      ? profile.gameVersion
+      : await installLoader(profile, folder, javaPath, net, onProgress, {
+          start: vanillaWeightEnd,
+          end: loaderWeightEnd,
+        });
 
-    const resolved = await Version.parse(gameDir, versionId);
-    await runTrackedTask(
-      installDependenciesTask(resolved, netOptions),
-      onProgress,
-      {
-        start: loaderWeightEnd,
-        end: 100,
-        label: PROCESS_LABEL[6],
-      },
-    );
+    await installDependencies(versionId, folder, net, onProgress, {
+      start: loaderWeightEnd,
+      end: 100,
+    });
   } catch (e) {
     if (e instanceof CancelledError) {
       emitProgress(onProgress, "cancelled", 0, PROCESS_LABEL[7]);
@@ -272,6 +267,7 @@ async function installProfile(
     throw e;
   }
 
+  fs.rmSync(marked, { force: true });
   emitProgress(onProgress, "installing", 100, PROCESS_LABEL[8]);
 
   return versionId;
@@ -284,4 +280,5 @@ module.exports = {
   resetCancelState,
   registerActiveTask,
   unregisterActiveTask,
+  runStep,
 };

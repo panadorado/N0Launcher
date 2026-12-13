@@ -12,3 +12,21 @@ build_win.bat
 publish.sh
 fetchData.js
 _backup_truoc_sua
+
+# Thông tin nhạy cảm: token, khoá ký, dữ liệu tài khoản, nhật ký
+.env
+.env.*
+*.env
+*.pem
+*.pfx
+*.p12
+*.key
+.npmrc
+accounts*.json
+launcher_config*.json
+*.log
+
+# Công cụ, ảnh tạm
+.claude/
+Claude outputs/
+N0rach_web/

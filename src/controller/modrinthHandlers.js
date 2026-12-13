@@ -94,6 +94,7 @@ class ModrinthHandlers {
       minWidth: w,
       minHeight: h,
       title: "Modrinth",
+      backgroundColor: "#0b171a",
       parent: this.mainWindow || undefined,
       autoHideMenuBar: !openDevTool,
       resizable: openDevTool,

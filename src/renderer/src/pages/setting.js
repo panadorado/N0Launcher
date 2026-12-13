@@ -1,4 +1,3 @@
-import { recommendRamMB } from "../utils/ram.js";
 import { escapeHtml } from "../utils/html.js";
 import {
   t,
@@ -30,7 +29,7 @@ const FALLBACK_MAX_RAM_MB = 16384;
 
 export async function renderSettings(config, lastProfile = null) {
   const autoRam = !!config?.autoRecommendRam;
-  const recommended = recommendRamMB(lastProfile);
+  const recommended = (await window.api.recommendRam(lastProfile?.id))?.ramMB;
 
   // Lấy tổng RAM vật lý thật của máy thay vì hard-code max = 16GB — máy có
   // RAM > 16GB trước đây không thể cấp phát hết, máy có RAM < 16GB thì kéo
@@ -79,6 +78,7 @@ export async function renderSettings(config, lastProfile = null) {
 
         <!-- Header -->
         <div class="settings-header">
+          <p class="eyebrow">${t("eyebrow.settings")}</p>
           <h2 class="settings-title">
             <i class="fas fa-gear"></i> ${t("settings.title")}
           </h2>

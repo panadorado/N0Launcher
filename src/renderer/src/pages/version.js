@@ -74,6 +74,7 @@ export async function renderVersions() {
       
         <!-- Header -->
         <div class="versions-header">
+          <p class="eyebrow">${t("eyebrow.versions")}</p>
           <h2 class="versions-title">
             <i class="fa-solid fa-list-ul"></i>
             ${t("versions.title")}

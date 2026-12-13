@@ -18,14 +18,19 @@ import {
   renderVanillaPanel,
 } from "./pages/home.js";
 import auth from "./components/authUI.js";
-import { recommendRamMB } from "./utils/ram.js";
 import { escapeHtml } from "./utils/html.js";
 import {
   getSkinAvatarDataUrl,
   getAccountAvatarFallbackUrl,
 } from "./utils/avatar.js";
 import { t, setLocale, setLauncher } from "./i18n/index.js";
-import { version } from "../../../package.json";
+import { version, description } from "../../../package.json";
+import { activity, subscribe, log, updateTask, finishTask, dismissLast } from "./utils/activity.js";
+import { initProgress, renderProgress } from "./utils/progressPanel.js";
+import { mountNews } from "./pages/newsPanel.js";
+import { initWindowControls } from "./utils/windowControls.js";
+import { renderDownloadsBody } from "./pages/downloads.js";
+import { formatLogs } from "./pages/console.js";
 
 const {
   loginWithMicrosoftAccount,
@@ -272,6 +277,7 @@ function refreshAuthHeader() {
   const switchBtn = document.getElementById("account-switch-btn");
 
   if (!authBtn || !authIcon || !authText) return;
+  updateTopbarAccount();
 
   if (currentAccount) {
     try {
@@ -347,7 +353,7 @@ window.removeAccountUI = async function (uuid, event) {
   event?.stopPropagation();
   const target = (config.accounts || []).find((a) => a.uuid === uuid);
   if (!target) return;
-  if (!confirm(t("account.menu.confirmRemove", { name: target.name }))) return;
+  if (!(await confirmDelete(t("account.menu.confirmRemove", { name: target.name })))) return;
 
   if (target.meta?.type === "msa" && currentAccount?.uuid === uuid) {
     try {
@@ -476,6 +482,7 @@ onUpdateStatus((status) => {
     );
   } else if (status.status === "error") {
     console.error("[update]", status.message);
+    log("ERROR", status.message);
     setUpdateSettingsStatus(
       `<span class="status-error"><i class="fas fa-circle-xmark"></i> ${escapeHtml(status.message)}</span>`,
     );
@@ -600,7 +607,18 @@ function setPlayButtonMode(mode) {
 }
 
 // Lắng nghe tiến trình (giữ nguyên logic)
+function reportRam({ ramMB, wantedMB, modCount, limited }) {
+  const gb = (mb) => (mb / 1024).toFixed(mb % 1024 ? 1 : 0);
+  log("INFO", t("ram.applied", { count: modCount, gb: gb(ramMB) }));
+  if (!limited) return;
+  const warning = t("ram.limited", { wanted: gb(wantedMB), gb: gb(ramMB) });
+  log("WARN", warning);
+  // Chỉ cảnh báo, không chặn: game vẫn tiếp tục khởi chạy phía sau hộp thoại.
+  window.appDialog({ type: "info", title: "RAM", message: warning });
+}
+
 onLauncherProgress((data) => {
+  if (data.phase === "ram") return reportRam(data);
   if (
     ["preparing", "installing", "downloading", "extracting"].includes(
       data.phase,
@@ -608,11 +626,18 @@ onLauncherProgress((data) => {
   ) {
     showProgress(data.label, data.percent);
     setPlayButtonMode("cancel");
+    updateTask(data.label, data.percent, data.phase, "launcher");
+    setLauncherStatus("busy");
   } else if (data.phase === "launched") {
+    finishTask("done", data.label);
+    setLauncherStatus("running");
     showProgress(data.label, 100);
     setPlayButtonMode("normal");
     setTimeout(hideProgress, 1500);
   } else if (data.phase === "cancelled" || data.phase === "closed") {
+    if (data.phase === "cancelled") finishTask("cancelled", data.label);
+    else log("INFO", data.label);
+    setLauncherStatus("ready");
     hideProgress();
     setPlayButtonMode("normal");
     isLaunching = false;
@@ -627,8 +652,82 @@ function findLastProfile() {
 // Chuyển trang
 let currentPageName = "home";
 
+// ---- Thanh trên cùng, trạng thái launcher, trang Tải xuống / Nhật ký ----
+let launcherState = "ready";
+
+const PAGE_TITLE_KEYS = {
+  home: "nav.home",
+  versions: "nav.versions",
+  mods: "nav.mods",
+  downloads: "nav.downloads",
+  settings: "nav.settings",
+  console: "nav.console",
+  login: "login.title",
+  account: "account.title",
+};
+
+function updateBreadcrumb() {
+  const crumb = document.getElementById("crumb");
+  if (crumb) crumb.textContent = t(PAGE_TITLE_KEYS[currentPageName] || "nav.home");
+}
+
+function updateTopbarAccount() {
+  const button = document.getElementById("topbar-account");
+  const name = document.getElementById("topbar-account-name");
+  if (!button || !name) return;
+  name.textContent = currentAccount?.name || t("common.login");
+  button.onclick = () => showPage(currentAccount ? "account" : "login");
+}
+
+function setLauncherStatus(state) {
+  launcherState = state;
+  const box = document.getElementById("launcher-status");
+  const text = document.getElementById("launcher-status-text");
+  if (box) box.dataset.state = state;
+  if (text) text.textContent = t(`status.${state}`);
+}
+
+function scrollConsoleToEnd() {
+  const output = document.getElementById("console-output");
+  if (output) output.scrollTop = output.scrollHeight;
+}
+
+let dismissTimer = null;
+function refreshProgressViews() {
+  renderProgress();
+  clearTimeout(dismissTimer);
+  if (activity.last?.status === "done") dismissTimer = setTimeout(dismissLast, 6000);
+}
+document.addEventListener("progress:changed", () => {
+  const body = document.getElementById("downloads-body");
+  if (body) body.innerHTML = renderDownloadsBody();
+});
+
+subscribe(() => {
+  refreshProgressViews();
+  if (currentPageName === "downloads") {
+    const body = document.getElementById("downloads-body");
+    if (body) body.innerHTML = renderDownloadsBody();
+  } else if (currentPageName === "console") {
+    const output = document.getElementById("console-output");
+    if (!output) return;
+    output.textContent = formatLogs() || t("console.empty");
+    scrollConsoleToEnd();
+  }
+});
+
+window.copyConsole = async function () {
+  await navigator.clipboard.writeText(formatLogs());
+};
+
+window.clearConsole = function () {
+  activity.logs.length = 0;
+  document.getElementById("console-output").textContent = t("console.empty");
+};
+
 window.showPage = async function (page) {
   currentPageName = page;
+  updateBreadcrumb();
   const authBtn = document.querySelector("#auth-btn");
   const navBtn = document.querySelectorAll(".nav-btn");
   navBtn.forEach((b) => b.classList.remove("active"));
@@ -673,7 +772,13 @@ window.showPage = async function (page) {
         );
       }
 
-      content.innerHTML = await renderPage(currentAccount, profileSectionHtml);
+      content.innerHTML = await renderPage(currentAccount, profileSectionHtml, {
+        profile: lastProfile,
+        ramMB: config?.autoRecommendRam
+          ? (await window.api.recommendRam(lastProfile?.id))?.ramMB
+          : config?.memory?.max,
+      });
+      if (lastProfile?.loader === "vanilla") mountNews(lastProfile);
       // Quay lại trang chủ giữa lúc đang tải: giữ nút ở chế độ "Dừng tải".
       if (isLaunching) setPlayButtonMode("cancel");
       if (lastProfile && lastProfile.loader !== "vanilla")
@@ -692,6 +797,12 @@ window.showPage = async function (page) {
       content.innerHTML = await renderPage(config, findLastProfile());
       const versionLabel = document.getElementById("app-version-label");
       if (versionLabel) versionLabel.textContent = await getAppVersion();
+      break;
+    }
+    case "downloads":
+    case "console": {
+      content.innerHTML = renderPage();
+      scrollConsoleToEnd();
       break;
     }
     case "login": {
@@ -751,6 +862,7 @@ window.showPage = async function (page) {
       break;
     }
   }
+  renderProgress();
 };
 
 /** */
@@ -759,6 +871,24 @@ window.showPage = async function (page) {
 // type: 'error' | 'success' | 'info' | 'confirm'
 
 let _dialogResolve = null;
+
+// Bỏ phần Electron tự thêm ("Error invoking remote method ...", "Error: ").
+function cleanError(value) {
+  return String(value?.message ?? value ?? "")
+    .replace(/Error invoking remote method '[^']*':\s*/g, "")
+    .replace(/^(Error:\s*)+/g, "")
+    .trim()
+    .replace(/^:\s*/, "");
+}
+
+const confirmDelete = (message) =>
+  window.appDialog({
+    type: "confirm",
+    title: t("dialog.deleteTitle"),
+    message,
+    confirmText: t("dialog.delete"),
+    danger: true,
+  });
 
 const DIALOG_ICONS = {
   error: "fa-circle-exclamation",
@@ -789,10 +919,7 @@ window.appDialog = function ({
   titleEl.textContent =
     title ||
     (type === "error" ? t("dialog.errorTitle") : t("dialog.infoTitle"));
-  msgEl.textContent =
-    typeof message === "string"
-      ? message
-      : (message?.message ?? String(message ?? ""));
+  msgEl.textContent = cleanError(message);
 
   // Chỉ hiện nút Huỷ khi thực sự là hộp thoại xác nhận (confirm)
   cancelBtn.style.display = type === "confirm" ? "" : "none";
@@ -800,7 +927,11 @@ window.appDialog = function ({
   cancelBtn.textContent = cancelText || t("common.cancel");
   confirmBtn.classList.toggle("btn-dialog-confirm--danger", danger);
 
+  // Hộp thoại trước đang chờ thì coi như bị huỷ, tránh treo lời gọi cũ.
+  _dialogResolve?.(false);
   modal.classList.add("show");
+  // Hành động xoá: đặt sẵn con trỏ vào Huỷ để Enter không xoá nhầm.
+  (danger ? cancelBtn : confirmBtn).focus();
 
   return new Promise((resolve) => {
     _dialogResolve = resolve;
@@ -814,6 +945,10 @@ window.closeAppDialog = function (result) {
     _dialogResolve = null;
   }
 };
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && _dialogResolve) window.closeAppDialog(false);
+});
 
 /*******************************/
 
@@ -926,8 +1061,7 @@ window.toggleProfileMenu = function (id) {
 };
 
 window.deleteProfileUI = async function (version, id) {
-  if (!confirm(`Xoá version "${version}"? Hành động này không thể hoàn tác.`))
-    return;
+  if (!(await confirmDelete(t("dialog.deleteProfile", { name: version })))) return;
   await deleteProfile(id);
   // Đồng bộ lại bản sao config trong renderer (main process vừa tự sửa file
   // config khi xoá cấu hình) để các lần saveConfig(config) sau này (đổi
@@ -1226,6 +1360,11 @@ window.startGame = async function () {
   cancelRequestedByUser = false;
   setPlayButtonMode("cancel");
   showProgress(t("launch.checkingSession"), 0);
+  dismissLast();
+  updateTask(t("launch.checkingSession"), null, "preparing", "launcher", {
+    profileId,
+    instanceName: profilesCache.find((p) => p.id === profileId)?.name || "",
+  });
 
   // Kiểm tra + làm mới token trước khi chơi. Nếu hết hạn hẳn (refresh token
   // cũng chết) thì bắt về trang login thay vì để launchGame() ném lỗi khó hiểu
@@ -1236,10 +1375,11 @@ window.startGame = async function () {
     await saveConfig(config);
   } catch (e) {
     // console.error("[startGame] Refresh token thất bại:", e);
+    finishTask("error", undefined, String(e?.message || e));
     hideProgress();
     setPlayButtonMode("normal");
     isLaunching = false;
-    alert(t("launch.sessionExpired", { message: e.message }));
+    await window.appDialog({ type: "error", message: t("launch.sessionExpired", { message: cleanError(e) }) });
     showPage("login");
     return;
   }
@@ -1250,6 +1390,9 @@ window.startGame = async function () {
     await launchGame(currentAccount, profileId);
   } catch (e) {
     console.error(e);
+    if (activity.current?.source === "launcher")
+      finishTask(cancelRequestedByUser ? "cancelled" : "error", undefined, cancelRequestedByUser ? "" : String(e?.message || e));
+    setLauncherStatus("ready");
     hideProgress();
     setPlayButtonMode("normal");
     if (!cancelRequestedByUser) {
@@ -1373,7 +1516,7 @@ document.addEventListener("input", (event) => {
   proxyTimer = setTimeout(() => window.saveSettings(), 800);
 });
 
-window.toggleAutoRam = function () {
+window.toggleAutoRam = async function () {
   const checkbox = document.getElementById("auto-ram-recommend");
   const slider = document.getElementById("ram-max");
   const display = document.getElementById("ram-display");
@@ -1386,7 +1529,8 @@ window.toggleAutoRam = function () {
   if (checkbox.checked) {
     // Tính đề xuất theo đúng cấu hình đang chọn gần nhất, giống nhãn mô tả
     // ngay bên cạnh checkbox ("... theo phiên bản đang chọn").
-    const recommended = recommendRamMB(findLastProfile());
+    const recommended = (await window.api.recommendRam(findLastProfile()?.id))?.ramMB;
+    if (!recommended || !checkbox.checked) return;
     slider.value = recommended;
     if (display) display.textContent = recommended + " MB";
   }
@@ -1454,6 +1598,7 @@ window.switchModsTab = function (tab) {
   document.querySelectorAll("#mods-content .mods-section").forEach((panel) => {
     panel.hidden = panel.dataset.tab !== tab;
   });
+  if (tab === "news") mountNews(findLastProfile() || profilesCache[0]);
 };
 
 window.filterModList = function (input) {
@@ -1478,8 +1623,11 @@ async function reloadModsBody(profileId) {
   const box = document.getElementById("mods-content");
   if (!box) return;
   const seq = ++modsLoadSeq;
-  let mods;
-  let packs;
+  let mods = [];
+  let packs = [];
+  let error = "";
+  // Tab bản cập nhật chỉ có ở trang chủ, cho đúng cấu hình đang chọn.
+  const news = currentPageName === "home";
   try {
     [mods, packs] = await Promise.all([
       listMods(profileId),
@@ -1487,9 +1635,7 @@ async function reloadModsBody(profileId) {
     ]);
   } catch (e) {
     console.error("[reloadModsBody]", e);
-    if (seq === modsLoadSeq)
-      box.innerHTML = `<p class="mods-empty-text">${escapeHtml(e?.message || t("common.unknownError"))}</p>`;
-    return;
+    error = String(e?.message || t("common.unknownError"));
   }
   if (seq !== modsLoadSeq || !box.isConnected) return;
   // Giữ nguyên từ khoá tìm kiếm và vị trí cuộn của từng danh sách.
@@ -1497,7 +1643,8 @@ async function reloadModsBody(profileId) {
     query: el.querySelector(".mods-search")?.value || "",
     scrollTop: el.scrollTop,
   }));
-  box.innerHTML = renderModsBody(profileId, mods, packs);
+  box.innerHTML = renderModsBody(profileId, mods, packs, { news, error });
+  if (news) mountNews(profilesCache.find((p) => p.id === profileId));
   box.querySelectorAll(".mods-section").forEach((el, i) => {
     const input = el.querySelector(".mods-search");
     if (input && state[i]?.query) {
@@ -1554,7 +1701,7 @@ window.toggleModUI = async function (profileId, file, enabled) {
 };
 
 window.deleteModUI = async function (profileId, file) {
-  if (!confirm(`Xoá mod "${file}"? Hành động này không thể hoàn tác.`)) return;
+  if (!(await confirmDelete(t("dialog.deleteMod", { name: file })))) return;
   try {
     await deleteMod(profileId, file);
   } catch (e) {
@@ -1764,7 +1911,10 @@ function applyStaticTranslations() {
     "nav-label-versions": "nav.versions",
     "nav-label-mods": "nav.mods",
     "nav-label-settings": "nav.settings",
-    "sidebar-credit": "sidebar.credit",
+    "nav-label-downloads": "nav.downloads",
+    "nav-label-console": "nav.console",
+    "nav-group-explore": "nav.explore",
+    "nav-group-system": "nav.system",
   };
   for (const [id, key] of Object.entries(map)) {
     const el = document.getElementById(id);
@@ -1772,6 +1922,9 @@ function applyStaticTranslations() {
   }
   const authText = document.querySelector("#auth-btn div");
   if (authText && !currentAccount) authText.innerHTML = t("common.login");
+  setLauncherStatus(launcherState);
+  updateTopbarAccount();
+  updateBreadcrumb();
 }
 
 // Đổi ngôn ngữ ngay lập tức: lưu vào config, render lại toàn bộ phần tĩnh +
@@ -2031,8 +2184,15 @@ function hideModDownloadProgress() {
   document.getElementById("mod-download-toast")?.classList.remove("show");
 }
 
+initProgress({
+  onCancel: () => window.cancelDownload(),
+  onRetry: () => window.startGame(),
+  onDismiss: dismissLast,
+});
+
 modrinth.onDownloadProgress((data) => {
   showModDownloadProgress(data);
+  updateTask(data.filename, data.percent, data.filename);
 });
 
 window.openModrinthBrowserUI = async function (slugName, profileId) {
@@ -2049,6 +2209,7 @@ window.openModrinthBrowserUI = async function (slugName, profileId) {
 
 modrinth.onInstalled(({ filename, type }) => {
   hideModDownloadProgress();
+  finishTask("done", filename);
   const label =
     type === "mod"
       ? "mod"
@@ -2070,6 +2231,7 @@ modrinth.onInstalled(({ filename, type }) => {
 
 modrinth.onInstallFailed(({ filename }) => {
   hideModDownloadProgress(); // ĐỪNG quên dòng này ở nhánh lỗi
+  finishTask("error", filename);
   window.appDialog({ type: "error", message: `Tải "${filename}" thất bại` });
 });
 
@@ -2078,6 +2240,7 @@ modrinth.onInstallNote(({ message }) => {
 });
 
 modrinth.onModpackProgress((stage) => {
+  updateTask(stage.label, stage.percent, "modpack");
   showModDownloadProgress({
     filename: stage.label,
     percent: stage.percent ?? -1,
@@ -2086,6 +2249,7 @@ modrinth.onModpackProgress((stage) => {
 
 modrinth.onModpackInstalled(async ({ profileId, profileName, failedFiles }) => {
   hideModDownloadProgress();
+  finishTask("done", profileName);
   config = await loadConfig(); // nạp lại config — installMrpack đã thêm profile mới
   profilesCache = await listProfiles();
 
@@ -2111,6 +2275,7 @@ modrinth.onModpackInstalled(async ({ profileId, profileName, failedFiles }) => {
 
 modrinth.onModpackFailed(({ message }) => {
   hideModDownloadProgress();
+  finishTask("error", message);
   window.appDialog({ type: "error", title: "Cài modpack thất bại", message });
 });
 
@@ -2118,11 +2283,13 @@ modrinth.onModpackFailed(({ message }) => {
 // =================== Khởi động
 (async function init() {
   const versionLauncher = document.querySelector(".version");
-  versionLauncher.innerHTML = `v${version}`;
+  versionLauncher.textContent = `v${version}`;
+  document.getElementById("sidebar-credit").textContent = description;
 
   config = await loadConfig();
   setLocale(config.locale || "vi");
   applyStaticTranslations();
+  log("INFO", `N0Launcher v${version}`);
 
   accounts = Array.isArray(config.accounts) ? config.accounts : [];
   currentAccount =
@@ -2135,3 +2302,5 @@ modrinth.onModpackFailed(({ message }) => {
   preloadAccountSkinCache(); // chạy nền, không chặn màn hình đầu tiên
   showPage("home");
 })();
+
+initWindowControls();

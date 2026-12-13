@@ -1,0 +1,293 @@
+/* =====================================================================
+   Theme "Emerald Hybrid" (theo bộ EmeraldLauncher). Nạp sau cùng để phủ
+   lên các file CSS theo trang; chỉ đổi hình thức, không đổi cấu trúc JS.
+   ===================================================================== */
+:root {
+  --mc-void: #081415;
+  --mc-bg-1: #102629;
+  --mc-bg-2: #142a2d;
+  --mc-bg-3: #1b3538;
+  --mc-glass: rgba(16, 36, 39, 0.87);
+  --mc-glass-strong: rgba(8, 19, 22, 0.94);
+  --mc-glass-soft: rgba(8, 20, 21, 0.45);
+  --mc-border: rgba(255, 255, 255, 0.09);
+  --mc-border-strong: #30504a;
+  --mc-border-emerald: #285d4b;
+  --mc-text: #edf8f3;
+  --mc-text-muted: #94b1a8;
+  --mc-text-faint: #6f8d86;
+  --mc-emerald-300: #7bf3b5;
+  --mc-emerald-400: #43e69c;
+  --mc-emerald-500: #2fcf88;
+  --mc-emerald-glow: rgba(67, 230, 156, 0.28);
+  --mc-emerald-gradient: linear-gradient(140deg, #43e69c, #2fd28b);
+  --mc-ink: #05281e;
+  --radius-xs: 7px;
+  --radius-sm: 8px;
+  --radius-md: 9px;
+  --radius-lg: 13px;
+  --radius-xl: 17px;
+}
+
+body.launcher-body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  background-image: url("../assets/voxel-landscape.png");
+}
+body::before { background: linear-gradient(110deg, rgba(8, 20, 21, 0.93), rgba(10, 28, 33, 0.86)); }
+body::after { display: none; }
+
+/* ----- Khung: sidebar sát mép + thanh trên cùng ----- */
+.flex-screen { gap: 0; padding: 0; }
+.sidebar,
+.main-content { border-radius: 0; box-shadow: none; }
+.flex-screen .sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  padding: 24px 15px 16px;
+  gap: 18px;
+  background: rgba(8, 19, 22, 0.93);
+  border: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  overflow: visible;
+}
+.sidebar::before { display: none; }
+.brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 4px; }
+.brand img { width: 39px; height: 39px; image-rendering: pixelated; }
+.brand strong { display: block; font-size: 16px; letter-spacing: 1.4px; }
+.brand small { display: block; margin-top: 2px; font-size: 9px; letter-spacing: 2.2px; color: #90a6a3; }
+
+#auth-header { background: #142528; border: 1px solid #28403f; border-radius: 11px; padding: 4px; }
+.auth-header-row { align-items: center; }
+#auth-btn { background: transparent; padding: 6px 8px; min-width: 0; align-items: center; }
+#auth-btn div { min-width: 0; align-items: center; font-size: 0.9rem; }
+#auth-btn:hover { background: #1b3233; }
+
+.sidebar .nav { gap: 3px; min-height: 0; overflow-y: auto; }
+.nav-group { margin: 10px 12px 6px; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: #647f7b; }
+.sidebar .nav-btn { padding: 11px 13px; font-size: 12.5px; font-weight: 600; color: #93aaa7; }
+.sidebar .nav-btn i:not(.x) { width: 22px; height: 19px; background: none; box-shadow: none; font-size: 16px; color: inherit; }
+.sidebar .nav-btn i::before { width: 18px; height: 18px; }
+.sidebar .nav-btn:hover,
+.sidebar .nav-btn.active { background: #133b32; border-color: #285d4b; color: #7bf3b5; }
+.nav-btn.active::before { display: none; }
+
+.sidebar-footer { text-align: left; padding: 14px 10px 0; font-size: 11px; color: #5d7b75; }
+.launcher-status { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--mc-text); }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #50e6a1; box-shadow: 0 0 12px #35da86; }
+.launcher-status[data-state="busy"] .status-dot { background: #f5c14b; box-shadow: 0 0 12px #f5c14b; }
+.launcher-status[data-state="running"] .status-dot { background: #5eb2ff; box-shadow: 0 0 12px #357fe7; }
+
+.main-column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar { height: 62px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); background: rgba(7, 22, 25, 0.4); }
+.breadcrumb { font-size: 10px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: #71948b; }
+.breadcrumb span { margin: 0 12px; color: #4b6560; }
+.breadcrumb b { color: #d7f7e7; }
+.topbar-account { display: flex; align-items: center; gap: 8px; max-width: 260px; padding: 9px 13px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(19, 39, 41, 0.72); color: #d9f3e8; font: inherit; font-size: 11.5px; cursor: pointer; }
+.topbar-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-account:hover { border-color: var(--mc-border-emerald); }
+.main-column .main-content { border: 0; background: transparent; backdrop-filter: none; min-height: 0; }
+
+/* ----- Trang chủ ----- */
+.main-content .minecraft-bg { padding: 26px 32px 32px; gap: 18px; height: auto; max-width: 1550px; margin: 0 auto; }
+.main-content .hero-banner {
+  height: 286px;
+  flex-shrink: 0;
+  border-color: rgba(255, 255, 255, 0.12);
+  background:
+    linear-gradient(90deg, #051b20 0%, rgba(7, 29, 32, 0.86) 40%, rgba(7, 27, 33, 0) 100%),
+    url("../assets/voxel-landscape.png") center 49% / cover;
+}
+.main-content .hero-banner::after { display: none; }
+.main-content .hero-content { justify-content: center; align-items: flex-start; padding: 30px 37px; max-width: 620px; }
+.main-content .hero-badge { background: rgba(10, 58, 48, 0.85); color: #9bf9c4; border: 1px solid #3b9e75; border-radius: 6px; box-shadow: none; }
+.main-content .hero-title { margin: 6px 0; font-size: 34px; line-height: 1.12; letter-spacing: -0.5px; text-wrap: balance; }
+.hero-subtitle { color: #c5ddd4; }
+.hero-actions { display: flex; gap: 9px; margin-top: 18px; }
+
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
+.metric-card,
+.panel { background: var(--mc-glass); border: 1px solid var(--mc-border); border-radius: 13px; }
+.metric-card { display: flex; gap: 13px; align-items: center; padding: 16px 19px; min-width: 0; }
+.metric-icon { width: 43px; height: 43px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; background: #184738; color: #69edab; font-size: 19px; }
+.metric-body { min-width: 0; }
+.metric-label { font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--mc-text-faint); }
+.metric-value { font-size: 21px; font-weight: 700; }
+.metric-note { font-size: 11px; color: var(--mc-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ----- Nút ----- */
+.btn-ghost,
+#play-main-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; border-radius: 9px; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+.btn-ghost { border: 1px solid rgba(255, 255, 255, 0.13); background: #1b3233; color: #e8f6f0; }
+.btn-ghost:hover { border-color: var(--mc-border-emerald); filter: brightness(1.12); }
+#play-main-btn,
+#play-main-btn.mode-normal,
+.btn-play-profile,
+.btn-save-settings,
+.btn-dialog-confirm,
+.login-card--offline .login-btn,
+.btn-update-primary { background: #43e69c; color: var(--mc-ink); }
+#play-main-btn { border: 0; text-transform: uppercase; min-width: 170px; }
+#play-main-btn:hover,
+#play-main-btn.mode-normal:hover,
+.btn-play-profile:hover { color: var(--mc-ink); filter: brightness(1.08); }
+#play-main-btn.mode-cancel { background: #4a292d; color: #ffb0ae; }
+
+/* ----- Đầu trang (căn trái, có nhãn phụ) ----- */
+.eyebrow { margin-bottom: 4px; font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #60dca2; }
+.versions-header,
+.settings-header,
+.mods-header,
+.login-header { text-align: left; margin-bottom: 22px; }
+.versions-title,
+.settings-title,
+.mods-title,
+.login-title,
+.page-title { justify-content: flex-start; font-size: 28px; font-weight: 700; letter-spacing: -0.3px; }
+.versions-title i,
+.settings-title i,
+.mods-title i,
+.login-title i,
+.versions-underline,
+.settings-underline,
+.mods-underline,
+.login-underline { display: none; }
+.versions-subtitle,
+.settings-subtitle,
+.mods-subtitle,
+.login-subtitle,
+.page-subtitle { margin-top: 4px; font-size: 13px; color: #91aaa4; text-align: left; }
+
+.versions-page,
+.settings-page,
+.mods-page,
+.login-page,
+.emerald-page { display: block; min-height: 0; padding: 30px 32px; }
+.versions-container,
+.setting-container,
+.mods-page .mods-container,
+.login-container,
+.emerald-page { max-width: 1100px; margin: 0 auto; }
+
+/* ----- Thẻ ----- */
+.versions-toolbar,
+.profile-row,
+.settings-card,
+.login-card,
+.mods-section { background: var(--mc-glass); border-color: var(--mc-border); border-radius: 13px; }
+.profile-row:hover,
+.settings-card:hover,
+.login-card:hover { border-color: var(--mc-border-emerald); }
+.mods-embedded .mods-toolbar { justify-content: space-between; margin-bottom: 14px; }
+
+/* ----- Tải xuống / Nhật ký ----- */
+.panel-title { margin: 20px 0 10px; font-size: 14px; }
+.panel { padding: 8px 20px; }
+.panel-empty { padding: 34px; text-align: center; color: var(--mc-text-muted); font-size: 13px; }
+.panel-empty i { font-size: 26px; margin-bottom: 10px; color: var(--mc-emerald-400); }
+.download-item { padding: 12px 0; }
+.download-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 12.5px; }
+.history-row { display: flex; align-items: center; gap: 11px; padding: 12px 0; border-bottom: 1px solid var(--mc-border); font-size: 12.5px; }
+.history-row:last-child { border-bottom: 0; }
+.history-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-row time { color: var(--mc-text-faint); font-size: 11px; }
+.history-row[data-status="done"] i { color: #43e69c; }
+.history-row[data-status="error"] i { color: #f87171; }
+.console-actions { display: flex; gap: 9px; margin: 16px 0 12px; }
+.console-output { height: calc(100vh - 290px); min-height: 280px; overflow: auto; padding: 18px; background: #061315; border: 1px solid #29473d; border-radius: 10px; color: #85efac; font: 12px/1.85 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; user-select: text; }
+
+@media (max-width: 1100px), (max-height: 900px) {
+  .flex-screen .sidebar { width: 220px; padding: 16px 12px 12px; gap: 12px; }
+  .sidebar .nav-btn { padding: 8px 11px; }
+  .nav-group { margin: 6px 12px 3px; }
+  .topbar { height: 52px; padding: 0 22px; }
+  .main-content .minecraft-bg { padding: 16px 22px 22px; gap: 12px; }
+  .main-content .hero-banner { height: 232px; }
+  .main-content .hero-content { padding: 18px 26px; }
+  .main-content .hero-title { font-size: 26px; }
+  .hero-actions { margin-top: 12px; }
+  .metric-card { padding: 11px 14px; }
+  .metric-value { font-size: 17px; }
+  .metric-icon { width: 36px; height: 36px; }
+  .versions-page,
+  .settings-page,
+  .mods-page,
+  .login-page,
+  .emerald-page { padding: 20px 22px; }
+}
+
+/* Phiên bản và loader đã hiện ở thẻ số liệu phía trên. */
+.mods-embedded .profile-badges-row { display: none; }
+.mods-toolbar { flex-wrap: wrap; row-gap: 10px; }
+.mods-embedded .mods-toolbar { justify-content: flex-start; gap: 12px; }
+#auth-btn { padding: 4px 6px; gap: 4px; }
+#auth-btn div .press-preview-skin { display: none; }
+
+/* Cửa sổ rộng tối thiểu 1280px nên ô đường dẫn và nút Duyệt vẫn chung hàng. */
+.path-row { flex-direction: row; }
+.path-row .btn-browse { width: auto; }
+
+/* Thanh tiến trình (EmeraldLauncher v1.1) */
+#progress-container { display: none !important; }
+/* HUD kiểu trong game: hotbar là các giai đoạn, thanh XP là tiến độ. */
+#progress-dock:empty { display: none; }
+#progress-dock { flex-shrink: 0; padding: 0 32px 16px; }
+/* Trang Tải xuống đã hiện HUD này trong nội dung. */
+.main-column:has(#downloads-body) #progress-dock { display: none; }
+.xp-hud { --ep: #43e69c; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; max-width: 1486px; margin: 0 auto; padding: 12px 16px; background: var(--mc-glass); border: 1px solid var(--mc-border); border-radius: 13px; color: #e8f6f0; text-align: left; }
+.xp-hotbar { display: flex; gap: 4px; margin: 0; padding: 4px; list-style: none; border-radius: 12px; background: rgba(5, 20, 23, 0.7); }
+.xp-slot { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid #29443e; border-radius: 9px; background: #14282b; color: #5f7d78; font-size: 15px; }
+.xp-slot-done { background: #184738; border-color: #2c6a53; color: #69edab; }
+.xp-slot-active, .xp-slot-failed, .xp-slot-stopped { background: #184738; border: 2px solid var(--ep); color: var(--ep); }
+.xp-slot-active i { animation: xp-bob 0.9s infinite steps(3, end) alternate; }
+.xp-main { flex: 1 1 280px; min-width: 0; }
+.xp-head { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
+.xp-head span { flex: 1; min-width: 0; color: var(--mc-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xp-level { min-width: 4ch; text-align: right; font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ep); }
+.xp-bar { position: relative; height: 10px; margin: 8px 0; overflow: hidden; border-radius: 4px; background: #1b3233; }
+.xp-bar > div { height: 100%; background: var(--ep); transition: width 0.25s; }
+/* Khe chia khúc như thanh XP, cùng màu nền để không gắt. */
+.xp-bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), #10252a calc(5% - 2px) 5%); }
+.xp-unknown > div { animation: ep-slide 1.6s infinite steps(16, end); }
+@keyframes ep-slide { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+@keyframes xp-bob { to { transform: translateY(-3px); } }
+.xp-file { font-size: 11.5px; color: var(--mc-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xp-error { margin-top: 4px; font-size: 12px; color: #ffb0ae; max-height: 60px; overflow: auto; }
+.xp-actions { display: flex; gap: 8px; }
+.xp-actions:empty { display: none; }
+.xp-actions button { padding: 8px 14px; font-size: 12px; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 9px; background: #1b3233; color: #e8f6f0; cursor: pointer; }
+.xp-actions button:hover { border-color: var(--mc-border-emerald); }
+.ep-failed { --ep: #ff8b8b; }
+.ep-cancelled { --ep: #8fa7a3; }
+@media (prefers-reduced-motion: reduce) { .xp-bar > div, .xp-slot-active i { transition: none; animation: none; } }
+
+/* Bảng tin phiên bản (EmeraldLauncher v1.2) */
+.mods-tab .icon-news { color: #6ee7b7; }
+.news-view { padding: 14px; text-align: left; color: #c8d9d6; font-size: 13px; }
+.news-body { display: flex; flex-direction: column; gap: 12px; }
+.news-body p { margin: 0; }
+.news-head { display: flex; align-items: center; gap: 13px; padding: 14px 16px; background: var(--mc-glass); border: 1px solid var(--mc-border); border-radius: 13px; }
+.news-logo { display: grid; place-items: center; width: 43px; height: 43px; flex-shrink: 0; border-radius: 10px; background: #184738; }
+.news-logo img { width: 26px; height: 26px; }
+.news-title { flex: 1; min-width: 0; }
+.news-title strong { display: block; font-size: 16px; color: #e8f6f0; }
+.news-title span, .news-hint, .news-loading, .news-foot > span { color: var(--mc-text-muted); font-size: 12px; }
+.news-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.news-tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 16px; background: var(--mc-glass); border: 1px solid var(--mc-border); border-radius: 13px; }
+.news-tile > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px; color: var(--mc-text-muted); font-size: 12px; }
+.news-tile strong { font-size: 19px; color: #e8f6f0; overflow-wrap: anywhere; }
+.news-tag { padding: 1px 8px; border-radius: 10px; font-size: 11px; font-style: normal; }
+.news-tag-ok { background: #183a30; color: #6ee7b7; }
+.news-tag-warn { background: #3d3118; color: #fcd34d; }
+.news-alert { padding: 10px 14px; border-radius: 9px; background: #3a2320; color: #fecaca; }
+.news-note, .news-empty { background: var(--mc-glass); border: 1px solid var(--mc-border); border-radius: 13px; }
+.news-empty { padding: 12px 16px; color: var(--mc-text-muted); }
+.news-note summary { padding: 12px 16px; cursor: pointer; font-weight: 700; color: #bce9d7; }
+.news-note pre { max-height: 260px; overflow: auto; margin: 0; padding: 14px 16px; border-top: 1px solid var(--mc-border); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; user-select: text; }
+.news-api { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; background: var(--mc-glass); border: 1px solid var(--mc-border); border-radius: 13px; }
+.news-api .news-note { background: #14282b; border-radius: 9px; }
+.news-api-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.news-api-head .news-link { margin-left: auto; }
+.news-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--mc-border); }
+.news-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.news-view button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 12px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.13); background: #1b3233; color: #e8f6f0; cursor: pointer; }
+.news-view button:hover { border-color: var(--mc-border-emerald); }

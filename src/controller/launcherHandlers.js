@@ -1,6 +1,7 @@
 const { loadConfig } = require("../core/config");
 const { launchGame } = require("../core/launcher");
-const { cancelInstall } = require("../core/installer");
+const { cancelInstall } = require("../core/installClient");
+const { throttleProgress } = require("../utils/throttleProgress");
 
 class LauncherHandlers {
   constructor(mainWindow) {
@@ -33,10 +34,13 @@ class LauncherHandlers {
       "launcher:launchGame",
       async (_event, account, profileId) => {
         try {
-          return await launchGame(account, profileId, (progress) => {
+          const send = throttleProgress((progress) => {
             if (this.mainWindow && !this.mainWindow.isDestroyed()) {
               this.mainWindow.webContents.send("launcher:progress", progress);
             }
+          });
+          return await launchGame(account, profileId, (progress) => {
+            send(progress);
             if (progress.phase === "launched") {
               this.applyPostLaunchWindowAction();
             }

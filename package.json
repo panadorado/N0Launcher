@@ -1,8 +1,8 @@
 {
   "name": "n0launcher",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "author": "Panadorado <chenhuanhui123@gmail.com>",
-  "description": "N0Launcher make with love Minecraft",
+  "description": "made by Pandorado",
   "license": "MIT",
   "private": true,
   "main": "dist/main/index.js",
@@ -10,29 +10,36 @@
   "scripts": {
     "start": "electron .",
     "dev:mon": "npm run build && nodemon --exec electron .",
-    "build": "vite build && node scripts/build-main.js",
+    "postinstall": "node scripts/fix-xmcl.js",
+    "clean": "node scripts/clean.js --release",
+    "test": "node --test test/*.test.js",
+    "check:news": "node scripts/check-news.js",
+    "build": "node scripts/clean.js && node scripts/fix-xmcl.js && vite build && node scripts/build-main.js",
     "obfuscate": "node scripts/obfuscate.js",
-    "dist:win": "yarn run build && yarn run obfuscate && electron-builder --win",
-    "dist:linux": "yarn run build && yarn run obfuscate && electron-builder --linux",
-    "dist:mac": "yarn run build && yarn run obfuscate && electron-builder --mac",
-    "pack": "yarn run build && electron-builder",
-    "pack:win": "yarn run build && electron-builder --win",
-    "pack:linux": "yarn run build && electron-builder --linux",
-    "pack:mac": "yarn run build && electron-builder --mac"
+    "dist:win": "yarn run clean && yarn run build && yarn run obfuscate && electron-builder --win",
+    "dist:linux": "yarn run clean && yarn run build && yarn run obfuscate && electron-builder --linux",
+    "dist:mac": "yarn run clean && yarn run build && yarn run obfuscate && electron-builder --mac",
+    "pack": "yarn run clean && yarn run build && electron-builder",
+    "pack:win": "yarn run clean && yarn run build && electron-builder --win",
+    "pack:linux": "yarn run clean && yarn run build && electron-builder --linux",
+    "pack:mac": "yarn run clean && yarn run build && electron-builder --mac"
   },
   "devDependencies": {
-    "electron": "^43.1.1",
+    "electron": "^45.7.0",
     "electron-builder": "^26.15.3",
     "javascript-obfuscator": "^5.5.0",
     "vite": "^8.1.1"
   },
   "dependencies": {
-    "@fortawesome/fontawesome-free": "6.5.0",
-    "@xmcl/core": "2.15.1",
-    "@xmcl/installer": "^6.1.2",
-    "@xmcl/mod-parser": "^3.4.2",
-    "@xmcl/resourcepack": "^1.2.5",
-    "@xmcl/task": "^4.1.1",
+    "@fortawesome/fontawesome-free": "7.3.1",
+    "@xmcl/core": "2.17.1",
+    "@xmcl/file-transfer": "2.1.4",
+    "@xmcl/installer": "6.4.2",
+    "@xmcl/mod-parser": "3.4.3",
+    "@xmcl/resourcepack": "1.3.0",
+    "@xmcl/system": "2.3.0",
+    "@xmcl/task": "4.1.1",
+    "@xmcl/unzip": "2.2.0",
     "adm-zip": "^0.6.0",
     "electron-updater": "^6.8.9",
     "extract-zip": "^2.0.1",
@@ -42,8 +49,8 @@
     "prismarine-auth": "3.1.1",
     "sharp": "^0.35.3",
     "skinview3d": "^3.4.2",
-    "undici": "7.2.3",
-    "yauzl": "^2.10.0"
+    "undici": "8.14.1",
+    "yauzl": "^3.4.0"
   },
   "build": {
     "appId": "com.n0launcher",
@@ -68,6 +75,9 @@
         "nsis"
       ]
     },
+    "mac": {
+      "icon": "src/renderer/assets/N0Launcher.icns"
+    },
     "linux": {
       "icon": "src/renderer/assets/icon.png",
       "category": "Game",
@@ -86,6 +96,7 @@
       }
     },
     "nsis": {
+      "include": "build/installer.nsh",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
@@ -93,7 +104,9 @@
     }
   },
   "overrides": {
-    "undici": "7.2.3",
-    "@xmcl/core": "2.15.1"
+    "@xmcl/unzip": "2.2.0"
+  },
+  "resolutions": {
+    "@xmcl/unzip": "2.2.0"
   }
 }

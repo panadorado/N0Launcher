@@ -9,10 +9,14 @@ const {
   ensureProfileDir,
   getProfileGameDir,
 } = require("./profiles");
-const { installProfile, isCancelRequested } = require("./installer");
-const { recommendRamMB } = require("./ram");
 const {
+  installProfile,
   ensureJavaRuntime,
+  isCancelRequested,
+  resetCancelState,
+} = require("./installClient");
+const { planRam, listEnabledMods } = require("./ram");
+const {
   guessJavaComponent,
   getInstalledJavaMajorVersion,
   resolveAbsoluteJavaPath,
@@ -363,6 +367,7 @@ async function resolveOrDownloadJava({
  * @param {string} profileId id của profile trong config.profiles
  */
 async function launchGame(account, profileId, onProgress = () => {}) {
+  resetCancelState();
   const config = loadConfig();
   const profile = findProfile(config, profileId);
 
@@ -498,9 +503,13 @@ async function launchGame(account, profileId, onProgress = () => {}) {
     }
   }
 
-  const effectiveMaxMB = config.autoRecommendRam
-    ? recommendRamMB(profile)
-    : config.memory.max;
+  let effectiveMaxMB = config.memory.max;
+  if (config.autoRecommendRam) {
+    // Đếm mod ngay lúc khởi chạy để tính cả mod người dùng vừa thêm.
+    const plan = planRam(profile, listEnabledMods(gameDir));
+    effectiveMaxMB = plan.ramMB;
+    onProgress({ phase: "ram", ...plan });
+  }
   const effectiveMinMB = Math.min(config.memory.min, effectiveMaxMB);
 
   const opts = {

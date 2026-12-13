@@ -1,0 +1,81 @@
+/* =====================================================================
+   BLOCKS.CSS — phong cách khối Minecraft. Nạp sau cùng: chỉ đổi hình khối
+   (góc vuông, viền tối, cạnh vát sáng/tối), màu vẫn lấy từ theme.
+   ===================================================================== */
+*, *::before, *::after { border-radius: 0 !important; }
+
+:root {
+  --blk-edge: #050b0c;
+  --blk-bevel: inset 2px 2px 0 rgba(255, 255, 255, 0.09), inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* Khối tĩnh: thẻ, bảng, hộp thoại */
+.metric-card, .panel, .hero-banner, .modal-box, .settings-card, .account-summary-card,
+.preview-card, .feature-card, .login-card, .profile-row, .xp-hud, .news-head, .news-tile,
+.news-note, .news-empty, .news-api, .mods-section {
+  border: 2px solid var(--blk-edge) !important;
+  box-shadow: var(--blk-bevel) !important;
+}
+.hero-banner { box-shadow: var(--blk-bevel), 0 4px 0 rgba(0, 0, 0, 0.35) !important; }
+.modal-box { box-shadow: var(--blk-bevel), 0 8px 0 rgba(0, 0, 0, 0.45) !important; }
+.metric-icon, .news-logo, .app-dialog-icon, .xp-slot { box-shadow: var(--blk-bevel); }
+
+/* Ô nhập lõm xuống như ô chứa đồ */
+input:not([type="checkbox"]):not([type="range"]):not([type="radio"]), select, textarea {
+  border: 2px solid var(--blk-edge) !important;
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.45), inset -2px -2px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Nút dạng khối: nổi lên, bấm thì lún xuống */
+#play-main-btn, .btn-ghost, .btn-play-profile, .btn-save-settings, .btn-dialog-confirm, .btn-cancel,
+.btn-create, .btn-new-profile, .btn-browse, .btn-check, .btn-msa-copy, .btn-msa-open,
+.btn-update-primary, .btn-update-secondary, .btn-open-mods-folder, .login-btn, .topbar-account,
+.xp-actions button, .news-view button {
+  border: 2px solid var(--blk-edge) !important;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.22), inset -2px -3px 0 rgba(0, 0, 0, 0.35) !important;
+}
+#play-main-btn:active:not(:disabled), .btn-ghost:active, .btn-play-profile:active,
+.btn-save-settings:active, .btn-dialog-confirm:active, .btn-cancel:active,
+.btn-open-mods-folder:active, .news-view button:active, .xp-actions button:active {
+  transform: translateY(2px);
+  box-shadow: inset 2px 3px 0 rgba(0, 0, 0, 0.35) !important;
+}
+#play-main-btn { letter-spacing: 1px; }
+
+/* Mục đang chọn: viền trắng như ô hotbar được chọn */
+.sidebar .nav-btn.active { border: 2px solid #e8f6f0 !important; box-shadow: var(--blk-bevel) !important; }
+
+/* Thanh cuộn vuông */
+::-webkit-scrollbar-thumb { border: 1px solid var(--blk-edge); }
+
+/* Nút xoá phải đỏ, không theo màu xanh của nút xác nhận thường. */
+.btn-dialog-confirm.btn-dialog-confirm--danger { background: #c2453f; color: #fff; }
+
+/* ----- Thanh tiêu đề tự vẽ ----- */
+.topbar, .brand { user-select: none; }
+.brand { -webkit-app-region: drag; }
+/* Vùng kéo của thanh trên chừa hẳn chỗ cho 3 nút cửa sổ. */
+.topbar { position: relative; }
+.topbar::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; right: 150px; -webkit-app-region: drag; }
+.topbar > * { position: relative; }
+.topbar button, #window-controls, #account-menu, #update-banner,
+#app-dialog-modal, #msa-device-modal, #new-profile-modal, .login-card-overlay { -webkit-app-region: no-drag; }
+.topbar { padding-right: 150px !important; }
+
+#window-controls { position: fixed; top: 0; right: 12px; z-index: 100000; height: 62px; display: flex; align-items: center; gap: 6px; }
+#window-controls button { width: 34px; height: 30px; display: grid; place-items: center; padding: 0; cursor: pointer; color: #cfeee0; background: #16292c; border: 2px solid var(--blk-edge); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.14), inset -2px -3px 0 rgba(0, 0, 0, 0.35); }
+#window-controls button:hover { background: #24524a; color: #fff; }
+#window-controls button[data-window="close"]:hover { background: #c2453f; }
+#window-controls button:active { transform: translateY(2px); box-shadow: inset 2px 3px 0 rgba(0, 0, 0, 0.35); }
+#window-controls svg { width: 12px; height: 12px; fill: currentColor; }
+#window-controls .icon-restore, #window-controls.is-maximized .icon-max { display: none; }
+#window-controls.is-maximized .icon-restore { display: block; }
+
+body.platform-darwin #window-controls { display: none; }
+body.platform-darwin .topbar { padding-right: 32px !important; }
+body.platform-darwin .topbar::before { right: 0; }
+body.platform-darwin .sidebar { padding-top: 40px !important; }
+
+@media (max-width: 1100px), (max-height: 900px) {
+  #window-controls { height: 52px; }
+}
